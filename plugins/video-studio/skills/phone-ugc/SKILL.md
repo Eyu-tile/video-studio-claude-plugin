@@ -45,6 +45,9 @@ Make 3-4 (`count: 4`), show them as a labelled sheet, the person picks the face 
 - **Person = the brief's avatar.** Map every avatar line to something visible (age, the lines she complains
   about, her room, her routine). For an aspirational product, she is real *and* likeable: someone who takes care
   of herself; tired-and-grim reads as "older than her age", the opposite of the desire.
+- **Real-world look:** `/pinterest-refs` pulls real photos (pins or the person's board) for the room, light,
+  wardrobe and pose. Describe them or pass them as scene/style references, never as the identity: the face
+  always comes from our invented character.
 - **Moment:** mid-sentence to a friend, eyes on the lens. Music-only ads: caught mid-laugh / mid-reaction.
 `vs gen plan` writes this prompt from the script's `character` (see the gen_hs.py docstring).
 

@@ -33,6 +33,7 @@ case "$cmd" in
   fetch) exec "$py" "$tools/assets.py" "$@" ;;
   add) exec "$py" "$tools/assets.py" add "$@" ;;
   keys) exec "$py" "$tools/keys.py" "$@" ;;
+  pin|pinterest) exec "$py" "$tools/pinterest.py" "$@" ;;
   credits) exec "$py" "$tools/assets.py" credits "$@" ;;
   export) exec "$py" "$tools/export_edl.py" "$@" ;;
   probe) exec ffprobe -v error -show_entries format=duration:stream=codec_type,codec_name,width,height,avg_frame_rate,sample_rate,channels -of compact "$@" ;;
@@ -110,6 +111,7 @@ vs <command>                                         video-studio plugin
   task new|deliver|feedback|resume|done|note|restore|list <CODE>   client task history by code: versions, feedback, pick up where you left off
   hyperscale pull <brief.json> [--brand B] | notes | shots | prep | put | done | status --project P   Hyperscale brief -> project -> upload
   hyperscale clips import|thumbs|find|sheet|note|md|url --brand B   the brand's map of every generated / Library clip
+  pin add <pin url>... | boards | board <board> | list | sheet -o x.png --project P   Pinterest references (reference only)
   higgsfield add <account> | list | use <account> [--project p] [--workspace id] | current | remove   one MCP connection per Higgsfield account
   gen plan <script.json> [--provider hyperscale] | next | done <jobs> <id> --url u | fetch --project p | slice --project p | edl -o e.json   generated footage as jobs (Higgsfield, or Hyperscale: /phone-ugc)
   proxy <files|folder> [--height 540]                                 light proxies for 4K/long sources (used by --preview)
