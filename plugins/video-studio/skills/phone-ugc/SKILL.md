@@ -104,6 +104,8 @@ are cents, clips are dollars.
 - **"I didn't film this" / one person, many places:** same seat and pose, the room changes around her.
 
 ## Rules
+- Look in the clip map first (`vs hyperscale clips find`, `/hyperscale-briefs` section 3): a character or a shot
+  that already exists costs nothing. Name every new character there (`clips note <ids> --char`) once it's made.
 - Price first, a yes before every `generate` (team credits, daily limit). Images before video.
 - `consent`: "fictional" for made-up people; a real person only with written consent, never a real person's look.
 - No invented proof: no fake reviews, star ratings, customer counts or "real" before/afters. A fictional

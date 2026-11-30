@@ -49,6 +49,13 @@ vs hyperscale shots --project hs-457-storytelling
 - For every `library` and `mixed` row: call `search_library` with the printed arguments (one call per row,
   with its `heading`). Let the person pick in the grid when choices matter. Download picks:
   `vs add <url> --project P --as broll --credit "Hyperscale Library" --license brand-owned`.
+- **Then the clip map** (every generation already paid for, team Library items too, each with a thumbnail, tags
+  and a named character): `vs hyperscale clips find --brand <B> <words> [--tag place=bathroom] [--char "..."]
+  [--kind video]`, a contact sheet with `vs hyperscale clips sheet ... -o x.png`, the link with `clips url`. Read
+  `library/<B>/clips/CLIPS.md` for the characters. Refresh it after a working session: save each
+  `list_generations` page (and `search_library` pages) as JSON, then `clips import <pages>`, `clips thumbs`,
+  name new people with `clips note <ids> --char "..."`, rate keepers (`--rate 4 --use hook --text ...`), mark
+  broken ones `--bad`, and `clips md`. A picked clip: `vs add <url> --project P --as broll`.
 - The product itself: always `list_products` photos (or Library clips of it). Never generate a fake label.
 - `graphics-or-archive` rows: motion graphics with `/motion-graphics` (HyperFrames: collage, titles, diagrams,
   end cards) and real archive with `vs fetch` (Wikimedia Commons, Met Open Access, Internet Archive) with

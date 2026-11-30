@@ -542,6 +542,10 @@ def cmd_learn(a):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "clips":
+        import hs_clips
+        hs_clips.main(sys.argv[2:])
+        return
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("pull")
