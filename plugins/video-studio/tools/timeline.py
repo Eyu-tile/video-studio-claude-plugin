@@ -164,7 +164,7 @@ def cmd_make(a):
         die(f"project {a.project} not found")
     variants = parse_variants(a)
     info0 = probe(str(variants[0]["video"]))
-    vw, vh = info0.get("width") or 1080, info0.get("height") or 1920
+    vw, vh = (int(x) for x in a.aspect.split(":"))  # the page always shows this frame (default 9:16)
     tw = max(24, int(round(TH * vw / vh / 2)) * 2)
     version = a.version or "v1"
     out = Path(a.out) if a.out else proj / "out" / "timeline" / version
@@ -458,6 +458,7 @@ def main():
     m.add_argument("--title")
     m.add_argument("--bin", help="comma list of project folders for the bin (default raw,assets/graphics,work/gfx)")
     m.add_argument("--max-bin", type=int, default=160)
+    m.add_argument("--aspect", default="9:16", help="frame of the monitor and thumbnails (default 9:16)")
     m.add_argument("--max-mb", type=float, default=14.0, help="size of each hook's program copy (published files: 15 MB max)")
     m.add_argument("-o", "--out")
     ap_ = sub.add_parser("apply")
