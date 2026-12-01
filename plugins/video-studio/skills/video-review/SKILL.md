@@ -1,6 +1,6 @@
 ---
 name: video-review
-description: Present a finished video in a Frame.io-style review page - player with frame-accurate timecode, filmstrip timeline with comment pins, comments pinned to a frame or a range, replies, resolve - and bring the comments back as a revision checklist. Offer it at the end of EVERY finished task (final render, delivery, export, ad batch). Use for "present it for review", "frame.io style", "let me leave comments", "send it to the client for notes", "review link", or "the client commented on the review page".
+description: Present a finished video in a Frame.io-style review page - player with frame-accurate timecode, filmstrip timeline with comment pins, comments pinned to a frame or a range, replies, resolve - and bring the comments back as a revision checklist. Offer it at the end of EVERY finished task (final render, delivery, export, ad batch), together with the Premiere-style timeline page (`vs timeline`) where shots can be swapped from the project bin. Use for "present it for review", "frame.io style", "let me leave comments", "send it to the client for notes", "review link", or "the client commented on the review page".
 ---
 
 # Review page
@@ -66,3 +66,32 @@ When the person says they commented (or "the client left notes"):
 - Comments: pinned to the paused frame, or a range with **+ end point**; replies; Resolve/Reopen; Open/Resolved/All
   tabs; the comment at the playhead shows over the picture; pins on the timeline jump to it.
 - Shared names come from claude.ai (only ids are stored); the local page asks for a name once.
+
+## Timeline page (Premiere-style editing window) - offer it with every review page
+A second link beside the review page: the whole edit laid out like Premiere, so the person can see every clip and
+asset that was used, pick the bad shot, and swap it for another clip from the project bin.
+```bash
+vs timeline make <edl.json> --video $P/out/<final>.mp4 --project <P> --version <v> --title "<name>" \
+    [--transcript $P/work/<tx>.json] [--bin raw,assets/graphics,work/gfx] [--max-bin 160]
+```
+It writes `$P/out/timeline/<version>/` (`index.html`, `video.mp4`, `shots.jpg`, `bin.jpg`, `poster.jpg`,
+`local.html`, `publish.json`). Publish exactly like the review page (Artifact tool with publish.json's `file_path`,
+`files`, `capabilities`, `icon`, `description`), then `vs timeline link $P/out/timeline/<version> <url>`.
+Rebuilding is quick: the program copy is reused while the final is unchanged.
+
+The page: program monitor (Space, `[` `]` shot to shot), V1 with a thumbnail of every shot at its true length and
+number, plus V2 overlays, T1 text, A voice/ambience/foley and M1 music tracks; inspector (3 frames, the words spoken
+over the shot, source in/out); project bin (every clip and graphic in the project with hover-scrub thumbnails,
+search, All / Unused / In this edit). Changes: drag a bin clip onto a shot (or click a shot, click a bin clip,
+**Replace**), drag a shot to the remove box (or Delete), move a shot's in-point, or leave a note. Each change has Undo.
+Changes are stored in the page's `changes` collection (local page: this browser, sent with Copy changes / Export JSON).
+
+Bring them back:
+1. `ArtifactData` `list` collection `changes` of the timeline URL -> save to `$P/work/timeline_<version>.json`.
+2. `vs timeline apply <edl.json> $P/work/timeline_<version>.json -o <edl_vN.json> --project <P>`
+   - replace keeps the shot's on-screen length (slows a short clip to no less than 0.75x, else flags it);
+   - remove: b-roll under the voice is covered by its neighbours and never rippled (VO stays in sync); if they
+     have no spare footage it is NOT removed and you are told to replace it instead; a talking shot ripples;
+   - in-point moves only when the source has enough footage; notes are listed for you to act on.
+3. Render the new EDL (2.17 `--since auto` re-encodes only changed shots), QA, deliver, and make a new review page
+   **and** a new timeline page for the new version.
