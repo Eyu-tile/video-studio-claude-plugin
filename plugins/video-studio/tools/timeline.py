@@ -4,12 +4,16 @@ review page, so the person can drag a bad shot out, drop a clip from the bin in 
 note on a shot. Their changes come back as a list Claude applies to the EDL; `vs render` (2.17 --since auto) then
 re-encodes only the shots that changed.
 
-  vs timeline make <edl.json> --video out/final.mp4 --project P [--version v6] [--title "Set 1 H1"]
-        [--transcript work/tx.json] [--bin raw,assets/graphics,...] [--max-bin 160]
-        -> out/timeline/<version>/: index.html, video.mp4 (proxy), shots.jpg, bin.jpg, poster.jpg, local.html,
+  vs timeline make --hook H1 work/h1.edl.json out/ad_H1.mp4 [work/tx_h1.json] --hook H2 ... --hook H3 ...
+        --project P --version v6 --title "Set 1"        (one page per AD: a tab per hook; the shared body once)
+  vs timeline make <edl.json> --video out/final.mp4 --project P [--transcript tx.json]     (an ad with no hooks)
+        [--bin raw,assets/graphics,...] [--max-bin 160]
+        -> out/timeline/<version>/: index.html, video_<hook>.mp4, poster_<hook>.jpg, shots.jpg, bin.jpg, local.html,
            publish.json (what Claude passes to the Artifact tool; changes are stored in the page's database)
-  vs timeline apply <edl.json> <changes.json> -o <new_edl.json> --project P
-        changes = the page's "changes" collection (ArtifactData list) or its Export JSON. Replaces a shot keeping its
+  vs timeline apply out/timeline/<version> <changes.json> --project P --suffix v7     -> <edl>_v7.edl.json per hook
+  vs timeline apply <edl.json> <changes.json> -o <new_edl.json> --project P           (single edit)
+        changes = the page's "changes" collection (ArtifactData list) or its Export JSON. A change on a body shot
+        goes into every hook; a change on a hook shot only into that hook. Replaces a shot keeping its
         on-screen length (slows at most to 0.75x, else trims), removes a shot (b-roll under the voice is
         covered by its neighbours and never rippled, so the voice stays in sync; a talking shot ripples and later
         texts/overlays/tracks move up), moves an in-point, lists the notes.
@@ -100,41 +104,32 @@ def words_between(words, a, b):
     return " ".join(w[key].strip() for w in words if a <= (w["s"] + w["e"]) / 2 < b).strip()
 
 
-def cmd_make(a):
-    need("ffmpeg")
-    ws = present.workspace()
-    proj = ws / "projects" / a.project
-    if not proj.exists():
-        die(f"project {a.project} not found")
-    edl_path, video = Path(a.edl), Path(a.video)
-    for p in (edl_path, video):
-        if not p.exists():
-            die(f"not found: {p}")
-    edl = load_json(edl_path)
-    info = probe(str(video))
-    dur = float(info["duration"] or 0)
-    vw, vh = info.get("width") or 1080, info.get("height") or 1920
-    tw = max(24, int(round(TH * vw / vh / 2)) * 2)
-    version = a.version or "v1"
-    out = Path(a.out) if a.out else proj / "out" / "timeline" / version
-    tmp = out / "_frames"
-    tmp.mkdir(parents=True, exist_ok=True)
-    words = load_json(a.transcript).get("words", []) if a.transcript and Path(a.transcript).exists() else []
+def parse_variants(a):
+    """--hook NAME EDL VIDEO [TRANSCRIPT] (repeatable), or the single positional EDL + --video."""
+    vs = []
+    for h in a.hook or []:
+        if len(h) not in (3, 4):
+            die("--hook takes NAME EDL VIDEO [TRANSCRIPT]")
+        vs.append({"name": h[0], "edl": Path(h[1]), "video": Path(h[2]), "tx": Path(h[3]) if len(h) == 4 else None})
+    if a.edl:
+        if not a.video:
+            die("--video is required with a single EDL")
+        vs.insert(0, {"name": a.name or "Edit", "edl": Path(a.edl), "video": Path(a.video),
+                      "tx": Path(a.transcript) if a.transcript else None})
+    if not vs:
+        die("give an EDL + --video, or one --hook NAME EDL VIDEO [TX] per hook")
+    for v in vs:
+        for p in (v["edl"], v["video"]):
+            if not p.exists():
+                die(f"not found: {p}")
+    return vs
 
-    # ---- shots (the V1 track) ----
-    shots, pngs, t = [], [], 0.0
-    for i, s in enumerate(edl.get("segments", [])):
-        src = Path(s["src"])
-        L = seg_len(s)
-        pngs += frames_of(src, float(s["start"]), float(s["end"]), tmp / f"s{i}", tw)
-        shots.append({"i": i, "t": round(t, 3), "d": round(L, 3), "ref": rel(src, proj, ws), "name": src.stem,
-                      "in": round(float(s["start"]), 3), "out": round(float(s["end"]), 3),
-                      "speed": s.get("speed"), "kind": kind_of(s, src), "note": s.get("note") or "",
-                      "words": words_between(words, t, t + L), "thumb": i})
-        t += L
-    shot_sprite = sprite(pngs, out / "shots.jpg", tw)
 
-    # ---- other tracks ----
+def shot_key(s):
+    return (str(Path(s["src"]).resolve()), round(float(s["start"]), 2), round(float(s["end"]), 2), s.get("speed"))
+
+
+def build_tracks(edl, dur):
     tracks = []
     ov = [{"t": round(float(o["start"]), 3), "d": round(float(o["end"]) - float(o["start"]), 3), "name": Path(o["file"]).stem}
           for o in edl.get("overlays", [])]
@@ -158,14 +153,82 @@ def cmd_make(a):
     if edl.get("music"):
         tracks.append({"id": "M1", "label": "Music", "kind": "music",
                        "items": [{"t": float(edl["music"].get("start", 0)), "d": round(dur, 3), "name": Path(edl["music"]["file"]).stem}]})
+    return tracks
+
+
+def cmd_make(a):
+    need("ffmpeg")
+    ws = present.workspace()
+    proj = ws / "projects" / a.project
+    if not proj.exists():
+        die(f"project {a.project} not found")
+    variants = parse_variants(a)
+    info0 = probe(str(variants[0]["video"]))
+    vw, vh = info0.get("width") or 1080, info0.get("height") or 1920
+    tw = max(24, int(round(TH * vw / vh / 2)) * 2)
+    version = a.version or "v1"
+    out = Path(a.out) if a.out else proj / "out" / "timeline" / version
+    tmp = out / "_frames"
+    tmp.mkdir(parents=True, exist_ok=True)
+
+    # body = the run of shots every hook shares, matched from the end (hooks differ only at the start)
+    edls = [load_json(v["edl"]) for v in variants]
+    keys = [[shot_key(s) for s in e.get("segments", [])] for e in edls]
+    body_n = min(len(k) for k in keys) if len(variants) > 1 else len(keys[0])
+    if len(variants) > 1:
+        n = 0
+        while n < body_n and all(k[-1 - n] == keys[0][-1 - n] for k in keys):
+            n += 1
+        body_n = n
+
+    thumbs, pngs, used = {}, [], set()
+    vcfg = []
+    max_mb = min(a.max_mb, max(5.0, 40.0 / len(variants)))
+    for vi, (v, edl, kk) in enumerate(zip(variants, edls, keys)):
+        info = probe(str(v["video"]))
+        dur = float(info["duration"] or 0)
+        words = load_json(v["tx"]).get("words", []) if v["tx"] and v["tx"].exists() else []
+        segs = edl.get("segments", [])
+        shots, t, hook_end = [], 0.0, None
+        for i, s in enumerate(segs):
+            src = Path(s["src"])
+            used.add(src.resolve())
+            L = seg_len(s)
+            if kk[i] not in thumbs:
+                thumbs[kk[i]] = len(thumbs)
+                pngs += frames_of(src, float(s["start"]), float(s["end"]), tmp / f"s{len(thumbs)}", tw)
+            from_end = len(segs) - i
+            shared = from_end <= body_n
+            if shared and hook_end is None:
+                hook_end = t
+            shots.append({"i": i, "t": round(t, 3), "d": round(L, 3), "ref": rel(src, proj, ws), "name": src.stem,
+                          "in": round(float(s["start"]), 3), "out": round(float(s["end"]), 3),
+                          "speed": s.get("speed"), "kind": kind_of(s, src), "note": s.get("note") or "",
+                          "words": words_between(words, t, t + L), "thumb": thumbs[kk[i]],
+                          "body": from_end if shared else None})
+            t += L
+        tag = present.slug(v["name"]) or f"h{vi + 1}"
+        pv = out / f"video_{tag}.mp4"
+        if pv.exists() and pv.stat().st_mtime > v["video"].stat().st_mtime:
+            print(f"{v['name']}: program copy is current; reusing it")
+        else:
+            print(f"{v['name']}: encoding the program copy of {v['video'].name} ({dur:.1f} s)...")
+            present.proxy(v["video"], pv, dur, max_mb, info.get("has_audio"))
+        poster = f"poster_{tag}.jpg"
+        run(["ffmpeg", "-y", "-v", "error", "-ss", f"{min(1.0, dur / 4):.2f}", "-i", str(pv), "-frames:v", "1",
+             "-q:v", "4", str(out / poster)])
+        vcfg.append({"name": v["name"], "edl": rel(v["edl"], proj, ws), "video": pv.name, "poster": poster,
+                     "duration": round(dur, 3), "fps": round(float(info.get("fps") or 30), 3),
+                     "hookEnd": round(hook_end if hook_end is not None else t, 3) if len(variants) > 1 else 0,
+                     "shots": shots, "tracks": build_tracks(edl, dur)})
+    shot_sprite = sprite(pngs, out / "shots.jpg", tw)
 
     # ---- project bin ----
-    used = {Path(s["src"]).resolve() for s in edl.get("segments", [])}
     roots = [proj / r for r in (a.bin.split(",") if a.bin else ["raw", "assets/graphics", "work/gfx"])]
     files, seen = [], set()
     for r in roots:
         for f in sorted(r.rglob("*")) if r.exists() else []:
-            if f.suffix.lower() not in MEDIA | IMAGES or not f.is_file() or "frames" in f.parts and f.suffix.lower() in IMAGES and False:
+            if f.suffix.lower() not in MEDIA | IMAGES or not f.is_file():
                 continue
             if any(x in f.parts for x in ("_frames", "review", "timeline", "delivery")) or f.name.startswith("_"):
                 continue
@@ -183,28 +246,19 @@ def cmd_make(a):
         except Exception:
             continue
         bpng += frames_of(f, 0, d, tmp / f"b{k}", tw)
-        folder = f.parent.name
         bin_items.append({"k": len(bin_items), "ref": rel(f, proj, ws), "name": f.stem, "d": round(d, 2),
-                          "kind": "image" if f.suffix.lower() in IMAGES else "video", "folder": folder,
+                          "kind": "image" if f.suffix.lower() in IMAGES else "video", "folder": f.parent.name,
                           "used": f.resolve() in used, "thumb": len(bin_items)})
     bin_sprite = sprite(bpng, out / "bin.jpg", tw) if bpng else None
     for p in tmp.glob("*"):
         p.unlink()
     tmp.rmdir()
 
-    pv = out / "video.mp4"
-    if pv.exists() and pv.stat().st_mtime > video.stat().st_mtime:
-        print("program copy is current; reusing it")
-    else:
-        print(f"encoding the program copy of {video.name} ({dur:.1f} s)...")
-        present.proxy(video, pv, dur, a.max_mb, info.get("has_audio"))
-    run(["ffmpeg", "-y", "-v", "error", "-ss", f"{min(1.0, dur / 4):.2f}", "-i", str(out / "video.mp4"), "-frames:v", "1",
-         "-q:v", "4", str(out / "poster.jpg")])
     title = a.title or a.project.replace("-", " ").title()
-    cfg = {"id": f"tl-{present.slug(title)}-{version}-{hashlib.sha1(str(edl_path.resolve()).encode()).hexdigest()[:8]}",
-           "title": title, "version": version, "project": a.project, "edl": rel(edl_path, proj, ws),
-           "fps": round(float(info.get("fps") or 30), 3), "duration": round(dur, 3), "video": "video.mp4", "poster": "poster.jpg",
-           "aspect": [vw, vh], "shots": shots, "shotSprite": shot_sprite, "tracks": tracks, "bin": bin_items, "binSprite": bin_sprite}
+    ident = hashlib.sha1("|".join(str(v["edl"].resolve()) for v in variants).encode()).hexdigest()[:8]
+    cfg = {"id": f"tl-{present.slug(title)}-{version}-{ident}", "title": title, "version": version, "project": a.project,
+           "aspect": [vw, vh], "variants": vcfg, "bodyShots": body_n if len(variants) > 1 else 0,
+           "shotSprite": shot_sprite, "bin": bin_items, "binSprite": bin_sprite}
     page = TEMPLATE.read_text(encoding="utf-8")
     page = page.replace("__TITLE__", html.escape(f"{title} {version} timeline"), 1)
     page = page.replace("__CONFIG__", json.dumps(cfg).replace("</", "<\\/"), 1)
@@ -212,17 +266,20 @@ def cmd_make(a):
     (out / "local.html").write_text('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" '
                                     'content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>'
                                     + page + "</body></html>\n", encoding="utf-8")
-    files_pub = {n: str((out / n).resolve()) for n in ("video.mp4", "shots.jpg", "poster.jpg")}
-    if bin_sprite:
-        files_pub["bin.jpg"] = str((out / "bin.jpg").resolve())
+    names = ["shots.jpg"] + [x["video"] for x in vcfg] + [x["poster"] for x in vcfg] + (["bin.jpg"] if bin_sprite else [])
+    files_pub = {n: str((out / n).resolve()) for n in names}
+    hooks = ", ".join(x["name"] for x in vcfg)
     save_json(out / "publish.json", {"file_path": str((out / "index.html").resolve()), "files": files_pub,
                                      "capabilities": CAPABILITIES, "icon": "film",
-                                     "description": f"Edit timeline of {title} {version}: swap, remove or retime shots and leave notes.",
-                                     "title": f"{title} {version} timeline", "config": {"id": cfg["id"], "edl": cfg["edl"]}, "url": None})
-    print(f"timeline page -> {out}/ ({len(shots)} shots, {len(tracks)} more tracks, {len(bin_items)} bin clips, "
-          f"video {pv.stat().st_size / 1048576:.1f} MB)")
+                                     "description": f"Edit timeline of {title} {version} ({hooks}): swap, remove or retime shots and leave notes.",
+                                     "title": f"{title} {version} timeline",
+                                     "config": {"id": cfg["id"], "variants": [{"name": x["name"], "edl": x["edl"]} for x in vcfg]},
+                                     "url": None})
+    mb = sum((out / x["video"]).stat().st_size for x in vcfg) / 1048576
+    print(f"timeline page -> {out}/ ({len(vcfg)} hook tab(s): {hooks}; {body_n if len(vcfg) > 1 else '-'} shared body shots; "
+          f"{len(bin_items)} bin clips; video {mb:.1f} MB)")
     print(f"  on claude.ai: publish index.html with the Artifact tool using {out / 'publish.json'}")
-    print(f"  then: ArtifactData list collection 'changes' -> save JSON -> vs timeline apply {edl_path} <changes.json> -o <new edl> --project {a.project}")
+    print(f"  then: ArtifactData list collection 'changes' -> save JSON -> vs timeline apply {out} <changes.json> --project {a.project} --suffix <vN>")
 
 
 # ------------------------------------------------------------------ apply
@@ -239,14 +296,50 @@ def shift_after(edl, at, delta):
                 c["at"] = round(float(c["at"]) + delta, 3)
 
 
+def load_rows(path):
+    raw = load_json(path)
+    rows = raw if isinstance(raw, list) else raw.get("documents") or raw.get("items") or raw.get("changes") or []
+    rows = [r.get("data", r) if isinstance(r, dict) else r for r in rows]
+    return [r for r in rows if isinstance(r, dict) and not r.get("done") and not r.get("undone")]
+
+
+def rows_for(rows, name, n, first):
+    """This hook's rows with seg = its own shot index: body rows (shared by every hook) map by position from the end."""
+    out = []
+    for r in rows:
+        if r.get("scope") == "body" and r.get("body"):
+            out.append({**r, "seg": n - int(r["body"])})
+        elif name is None or (r.get("variant") or first) == name:
+            out.append(dict(r))
+    return out
+
+
 def cmd_apply(a):
     ws = present.workspace()
     proj = ws / "projects" / a.project
-    edl = load_json(a.edl)
-    raw = load_json(a.changes)
-    rows = raw if isinstance(raw, list) else raw.get("documents") or raw.get("items") or raw.get("changes") or []
-    rows = [r.get("data", r) if isinstance(r, dict) else r for r in rows]
-    rows = [r for r in rows if not r.get("done") and not r.get("undone")]
+    rows = load_rows(a.changes)
+    target = Path(a.target)
+    if target.is_dir():
+        pub = load_json(target / "publish.json")
+        variants = pub.get("config", {}).get("variants") or die(f"{target}/publish.json has no hook list; rebuild the page")
+        suffix = a.suffix or die("--suffix is required with a timeline folder (e.g. --suffix v7)")
+        for v in variants:
+            src = resolve(v["edl"], proj, ws)
+            edl = load_json(src)
+            mine = rows_for(rows, v["name"], len(edl["segments"]), variants[0]["name"])
+            stem = src.name[:-len(".edl.json")] if src.name.endswith(".edl.json") else src.stem
+            dest = src.with_name(f"{stem}_{suffix}{'.edl.json' if src.name.endswith('.edl.json') else src.suffix}")
+            print(f"== {v['name']} ({len(mine)} change(s))")
+            apply_one(edl, mine, dest, proj, ws)
+        return
+    if not a.out:
+        die("-o <new edl> is required when applying to a single EDL")
+    edl = load_json(target)
+    apply_one(edl, rows_for(rows, None, len(edl["segments"]), None) if any(r.get("scope") for r in rows) else rows,
+              Path(a.out), proj, ws)
+
+
+def apply_one(edl, rows, out_path, proj, ws):
     segs = edl["segments"]
     notes, log = [], []
     # replacements and in-point moves first (indexes stay valid), then removals from the end backwards
@@ -277,6 +370,9 @@ def cmd_apply(a):
                     notes.append(f"shot {i + 1}: {src.name} has only {avail:.2f} s from {start:.2f} s for a {L:.2f} s shot; it runs short")
                 if "mute" not in new:
                     new["mute"] = True
+            if not s.get("mute") and src.suffix.lower() not in IMAGES:
+                notes.append(f"shot {i + 1}: was a talking shot; its voice now comes from {src.name}. If the line must stay, "
+                             "put the old clip's audio on a track (or mute the new clip and keep the VO)")
             segs[i] = new
             log.append(f"shot {i + 1}: {Path(s['src']).name} -> {src.name} ({L:.2f} s)")
         elif act == "trim":
@@ -325,15 +421,15 @@ def cmd_apply(a):
         segs.pop(i)  # a talking shot: its sound goes with it, so everything after moves up
         shift_after(edl, t0 + L, -L)
         log.append(f"shot {i + 1}: removed with its sound ({L:.2f} s, ripple; later items moved up)")
-    save_json(a.out, edl)
-    print(f"{len(log)} change(s) applied -> {a.out}")
+    save_json(out_path, edl)
+    print(f"{len(log)} change(s) applied -> {out_path}")
     for x in log:
         print("  " + x)
     if notes:
         print("notes for Claude (do these by hand or ask):")
         for x in notes:
             print("  - " + x)
-    print(f"next: vs render {a.out} -o <out>/<final>_vN.mp4 ...  (2.17 reuses the earlier render; only the changed shots re-encode)")
+    print(f"next: vs render {out_path} -o <out>/<final>_vN.mp4 ...  (2.17 reuses the earlier render; only the changed shots re-encode)")
 
 
 def cmd_link(a):
@@ -351,20 +447,24 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     m = sub.add_parser("make")
-    m.add_argument("edl")
-    m.add_argument("--video", required=True)
+    m.add_argument("edl", nargs="?", help="single edit (or use --hook per hook)")
+    m.add_argument("--video")
+    m.add_argument("--transcript")
+    m.add_argument("--name", help="tab name for the single edit")
+    m.add_argument("--hook", nargs="+", action="append", metavar="NAME EDL VIDEO [TX]",
+                   help="one per hook of the same ad: one page, one tab per hook, shared body shown once")
     m.add_argument("--project", required=True)
     m.add_argument("--version")
     m.add_argument("--title")
-    m.add_argument("--transcript")
     m.add_argument("--bin", help="comma list of project folders for the bin (default raw,assets/graphics,work/gfx)")
     m.add_argument("--max-bin", type=int, default=160)
     m.add_argument("--max-mb", type=float, default=12.0)
     m.add_argument("-o", "--out")
     ap_ = sub.add_parser("apply")
-    ap_.add_argument("edl")
+    ap_.add_argument("target", help="the timeline folder (every hook) or one EDL")
     ap_.add_argument("changes")
-    ap_.add_argument("-o", "--out", required=True)
+    ap_.add_argument("-o", "--out", help="new EDL when target is one EDL")
+    ap_.add_argument("--suffix", help="with a timeline folder: writes <edl>_<suffix>.edl.json per hook")
     ap_.add_argument("--project", required=True)
     li = sub.add_parser("link")
     li.add_argument("dir")

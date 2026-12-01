@@ -97,6 +97,17 @@ textarea{width:100%;min-height:52px;resize:vertical;background:var(--bg);border:
 .trash.over{border-color:var(--del);color:#ffd2d2;background:rgba(239,91,91,.12)}
 .zoom{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
 input[type=range]{accent-color:var(--accent)}
+/* hooks */
+.tabs{display:flex;gap:4px;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:9px;flex-wrap:wrap}
+.tab{border:0;background:transparent;border-radius:6px;padding:5px 12px;font-size:13px;font-weight:600;color:var(--muted)}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--ink)}
+.tab small{font-weight:400;opacity:.8;margin-left:5px}
+.hookband{position:absolute;top:0;height:24px;background:color-mix(in srgb,var(--accent) 22%,transparent);border-right:2px solid var(--accent);pointer-events:none}
+.hookband b{position:absolute;right:5px;top:4px;font-size:10px;color:var(--accent);font-weight:700}
+.shot.hook{border-color:var(--accent)}
+.shot.hook .no{background:var(--accent);color:var(--ink)}
+.scope{font-size:11px;border-radius:4px;padding:1px 6px;font-weight:600}
+.scope.body{background:#2c3a4f;color:#cfe0ff}.scope.hook{background:var(--accent);color:var(--ink)}
 /* changes */
 .chg{display:grid;gap:6px}
 .ch{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--raised);border-radius:7px;padding:6px 8px;font-size:12px}
@@ -111,6 +122,7 @@ input[type=range]{accent-color:var(--accent)}
 <div class="app">
   <header>
     <h1 id="title"></h1><span class="chip" id="ver"></span><span class="chip" id="meta"></span>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Hooks" hidden></nav>
     <span class="sp"></span>
     <span class="chip" id="count">0 changes</span>
     <button class="btn" id="refresh" type="button">Refresh</button>
@@ -173,50 +185,83 @@ input[type=range]{accent-color:var(--accent)}
   "use strict";
   const cfg = JSON.parse(document.getElementById("vs-config").textContent);
   const $ = (id) => document.getElementById(id);
-  const v = $("v"), FPS = cfg.fps || 30, D = cfg.duration;
+  const VS = cfg.variants, MULTI = VS.length > 1;
+  let V = VS[0];
+  const v = $("v");
+  const FPS = () => V.fps || 30, D = () => V.duration;
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const tc = (t) => { t = Math.max(0, t); const s = Math.floor(t), f = Math.floor((t - s) * FPS), p = (n) => String(n).padStart(2, "0"); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}:${p(f)}`; };
+  const tc = (t) => { t = Math.max(0, t); const s = Math.floor(t), f = Math.floor((t - s) * FPS()), p = (n) => String(n).padStart(2, "0"); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}:${p(f)}`; };
   const sec = (t) => `${(+t).toFixed(2)} s`;
   document.documentElement.style.setProperty("--ar", `${cfg.aspect[0]} / ${cfg.aspect[1]}`);
   const st = { changes: [], sel: null, cand: null, filter: "all", q: "", mode: "connecting", me: null };
-
   $("title").textContent = cfg.title; $("ver").textContent = cfg.version;
-  $("meta").textContent = `${cfg.shots.length} shots · ${tc(D)}`;
-  v.src = cfg.video; v.poster = cfg.poster;
+
+  // ---------- hook tabs: the body is shared, only the opening changes ----------
+  function setMeta() {
+    const hook = V.shots.filter((s) => !s.body).length;
+    $("meta").textContent = MULTI ? `${V.shots.length} shots · hook ${hook} + body ${cfg.bodyShots} · ${tc(D())}` : `${V.shots.length} shots · ${tc(D())}`;
+  }
+  function drawTabs() {
+    if (!MULTI) return;
+    $("tabs").hidden = false;
+    $("tabs").innerHTML = VS.map((x, k) => `<button class="tab" role="tab" type="button" data-k="${k}" aria-selected="${x === V}">${esc(x.name)}<small>${tc(x.hookEnd).slice(3, 8)}</small></button>`).join("");
+    $("tabs").querySelectorAll(".tab").forEach((b) => b.onclick = () => switchTo(VS[+b.dataset.k]));
+  }
+  function switchTo(nv) {
+    if (nv === V) return;
+    const t = v.currentTime || 0, playing = !v.paused, inBody = t >= V.hookEnd;
+    const selShot = st.sel !== null ? V.shots[st.sel] : null;
+    const nt = inBody ? t - V.hookEnd + nv.hookEnd : 0;
+    V = nv;
+    st.sel = selShot && selShot.body ? V.shots.findIndex((s) => s.body === selShot.body) : null;
+    if (st.sel === -1) st.sel = null;
+    v.src = V.video; v.poster = V.poster;
+    v.addEventListener("loadedmetadata", () => { v.currentTime = nt; if (playing) v.play().catch(() => {}); }, { once: true });
+    setMeta(); drawTabs(); buildHeads(); drawTimeline(); drawInspector(); drawBin();
+  }
+  v.src = V.video; v.poster = V.poster;
 
   // ---------- sprite frames ----------
-  function frameBg(sp, item, f, w) {   // css for frame f of item, scaled to width w
+  function frameBg(sp, item, f, w) {
     if (!sp) return "";
     const k = item * sp.frames + f, sc = w / sp.w;
     return `background-image:url('${sp.src}');background-size:${sp.cols * sp.w * sc}px auto;background-position:-${(k % sp.cols) * sp.w * sc}px -${Math.floor(k / sp.cols) * sp.h * sc}px`;
   }
 
+  // ---------- changes on a shot: body changes show in every hook ----------
+  const first = VS[0].name;
+  const rowVariant = (c) => c.variant || first;
+  const onShot = (c, s) => c.scope === "body" ? s.body && c.body === s.body : rowVariant(c) === V.name && c.seg === s.i && !(c.scope === "body");
+  const changeFor = (i) => st.changes.filter((c) => onShot(c, V.shots[i]));
+  const visible = (c) => c.scope === "body" || rowVariant(c) === V.name;
+
   // ---------- timeline ----------
   const lanes = $("lanes"), inner = $("inner");
   if (innerWidth < 640) $("zoom").value = 4;
-  let pps = 8;
+  let pps = 8, tracks = [];
   const H = 34, HV = 64;
   document.documentElement.style.setProperty("--h", H + "px"); document.documentElement.style.setProperty("--hv", HV + "px");
-  const tracks = [...cfg.tracks.filter((t) => t.kind === "overlay" || t.kind === "text"), { id: "V1", label: "V1 Shots", v1: true },
-                  ...cfg.tracks.filter((t) => t.kind === "audio" || t.kind === "music")];
-  $("heads").innerHTML = '<div class="rh"></div>' + tracks.map((t) => `<div class="${t.v1 ? "v1" : ""}">${esc(t.id)} ${t.v1 ? "" : esc(t.label)}</div>`).join("");
-  function fit() { pps = Math.max(2, (lanes.clientWidth - 8) / D) * +$("zoom").value; }
-  function changeFor(i) { return st.changes.filter((c) => c.seg === i); }
+  function buildHeads() {
+    tracks = [...V.tracks.filter((t) => t.kind === "overlay" || t.kind === "text"), { id: "V1", label: "V1 Shots", v1: true },
+              ...V.tracks.filter((t) => t.kind === "audio" || t.kind === "music")];
+    $("heads").innerHTML = '<div class="rh"></div>' + tracks.map((t) => `<div class="${t.v1 ? "v1" : ""}">${esc(t.id)} ${t.v1 ? "" : esc(t.label)}</div>`).join("");
+  }
+  function fit() { pps = Math.max(2, (lanes.clientWidth - 8) / D()) * +$("zoom").value; }
   function drawTimeline() {
     fit();
-    const W = Math.ceil(D * pps) + 8, step = [1, 2, 5, 10, 15, 30, 60].find((s) => s * pps >= 56) || 60;
+    const W = Math.ceil(D() * pps) + 8, step = [1, 2, 5, 10, 15, 30, 60].find((s) => s * pps >= 56) || 60;
     let html = `<div class="ruler" id="ruler" style="width:${W}px">`;
-    for (let t = 0; t <= D; t += step) html += `<span style="left:${t * pps}px">${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}</span>`;
+    if (MULTI && V.hookEnd > 0) html += `<div class="hookband" style="left:0;width:${V.hookEnd * pps}px"><b>${esc(V.name)} hook</b></div>`;
+    for (let t = 0; t <= D(); t += step) html += `<span style="left:${t * pps}px">${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}</span>`;
     html += "</div>";
     for (const tr of tracks) {
       if (tr.v1) {
-        html += `<div class="lane v1" style="width:${W}px">` + cfg.shots.map((s) => {
+        html += `<div class="lane v1" style="width:${W}px">` + V.shots.map((s) => {
           const w = Math.max(3, s.d * pps - 1), ch = changeFor(s.i), rep = ch.find((c) => c.action === "replace"), rem = ch.find((c) => c.action === "remove");
-          const th = cfg.shotSprite, fw = (HV - 10) * th.w / th.h;
-          const bg = frameBg(th, s.thumb, 0, fw);
+          const th = cfg.shotSprite, fw = (HV - 10) * th.w / th.h, hook = MULTI && !s.body;
           const mk = rem ? `<div class="mk">Remove</div>` : rep ? `<div class="mk">→ ${esc(rep.src_name)}</div>` : "";
-          return `<div class="shot ${s.kind}${st.sel === s.i ? " sel" : ""}${rem ? " m-remove" : rep ? " m-replace" : ""}" draggable="true" data-i="${s.i}" style="left:${s.t * pps}px;width:${w}px;${bg};background-repeat:no-repeat"
-                   title="${esc(`${s.i + 1}. ${s.name} · ${sec(s.d)}${s.words ? " · “" + s.words + "”" : ""}`)}">
+          return `<div class="shot ${s.kind}${hook ? " hook" : ""}${st.sel === s.i ? " sel" : ""}${rem ? " m-remove" : rep ? " m-replace" : ""}" draggable="true" data-i="${s.i}" style="left:${s.t * pps}px;width:${w}px;${frameBg(th, s.thumb, 0, fw)};background-repeat:no-repeat"
+                   title="${esc(`${s.i + 1}. ${hook ? V.name + " hook · " : MULTI ? "body · " : ""}${s.name} · ${sec(s.d)}${s.words ? " · “" + s.words + "”" : ""}`)}">
                    <span class="no">${s.i + 1}</span>${ch.some((c) => c.action === "note") ? '<span class="pin"></span>' : ""}${mk}<span class="lab">${esc(s.name)}</span></div>`;
         }).join("") + "</div>";
       } else {
@@ -254,44 +299,46 @@ input[type=range]{accent-color:var(--accent)}
   new ResizeObserver(() => drawTimeline()).observe(lanes);
 
   // ---------- player ----------
-  const shotAt = (t) => cfg.shots.findIndex((s) => t >= s.t - 1e-3 && t < s.t + s.d) ;
-  function seek(t) { v.currentTime = Math.max(0, Math.min(D - 0.05, t)); }
+  const shotAt = (t) => V.shots.findIndex((s) => t >= s.t - 1e-3 && t < s.t + s.d);
+  function seek(t) { v.currentTime = Math.max(0, Math.min(D() - 0.05, t)); }
   function tick() {
     const t = v.currentTime || 0;
-    $("cur").textContent = tc(t); $("dur").textContent = tc(D);
+    $("cur").textContent = tc(t); $("dur").textContent = tc(D());
     const ph = $("phl"); if (ph) ph.style.left = t * pps + "px";
     if (!v.paused) { const x = t * pps; if (x < lanes.scrollLeft || x > lanes.scrollLeft + lanes.clientWidth - 30) lanes.scrollLeft = x - 40; }
   }
-  let raf = 0; const loop = () => { tick(); if (!v.paused) raf = requestAnimationFrame(loop); };
+  const loop = () => { tick(); if (!v.paused) requestAnimationFrame(loop); };
   v.addEventListener("play", () => { $("play").textContent = "Pause"; loop(); });
   v.addEventListener("pause", () => { $("play").textContent = "Play"; tick(); });
   v.addEventListener("seeked", tick); v.addEventListener("timeupdate", tick);
   $("play").onclick = () => (v.paused ? v.play().catch(() => {}) : v.pause());
-  const jump = (dir) => { const i = shotAt(v.currentTime + 0.01); const j = Math.max(0, Math.min(cfg.shots.length - 1, (i < 0 ? 0 : i) + dir)); select(j, true); };
+  const jump = (dir) => { const i = shotAt(v.currentTime + 0.01); const j = Math.max(0, Math.min(V.shots.length - 1, (i < 0 ? 0 : i) + dir)); select(j, true); };
   $("prev").onclick = () => jump(-1); $("next").onclick = () => jump(1);
   document.addEventListener("keydown", (e) => {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) return;
     if (e.key === " ") { e.preventDefault(); $("play").click(); }
     else if (e.key === "[") jump(-1); else if (e.key === "]") jump(1);
+    else if (MULTI && /^[1-9]$/.test(e.key) && VS[+e.key - 1]) switchTo(VS[+e.key - 1]);
     else if ((e.key === "Delete" || e.key === "Backspace") && st.sel !== null) addChange({ action: "remove", seg: st.sel });
   });
 
   // ---------- inspector ----------
   function select(i, doSeek) {
-    st.sel = i; if (doSeek) { v.pause(); seek(cfg.shots[i].t + 0.02); }
+    st.sel = i; if (doSeek) { v.pause(); seek(V.shots[i].t + 0.02); }
     drawTimeline(); drawInspector();
   }
   function setCand(k) { st.cand = k; drawBin(); drawInspector(); }
   function drawInspector() {
     const box = $("ins");
-    if (st.sel === null) { $("insno").textContent = ""; return; }
-    const s = cfg.shots[st.sel], sp = cfg.shotSprite, ch = changeFor(s.i);
-    $("insno").textContent = `Shot ${s.i + 1} of ${cfg.shots.length}`;
+    if (st.sel === null) { $("insno").textContent = ""; box.innerHTML = `<div class="ins-empty">Click a shot on V1 to see what's in it, or drag a clip from the bin onto a shot to swap it.</div>`; return; }
+    const s = V.shots[st.sel], sp = cfg.shotSprite, ch = changeFor(s.i), hook = MULTI && !s.body;
+    $("insno").innerHTML = `${MULTI ? `<span class="scope ${hook ? "hook" : "body"}">${hook ? esc(V.name) + " hook only" : "Body · every hook"}</span> ` : ""}Shot ${s.i + 1} of ${V.shots.length}`;
     const fw = Math.max(60, Math.min(270, box.clientWidth - 28) / 3 - 3);
     let h = `<div class="frames">${[0, 1, 2].map((f) => `<span style="${frameBg(sp, s.thumb, f, fw)}"></span>`).join("")}</div>`;
     if (s.words) h += `<p class="said">“${esc(s.words)}”</p>`;
     h += `<dl class="kv"><dt>On screen</dt><dd class="tc">${tc(s.t)} – ${tc(s.t + s.d)} (${sec(s.d)})</dd><dt>Clip</dt><dd>${esc(s.name)}</dd>
           <dt>Source in/out</dt><dd class="tc">${sec(s.in)} – ${sec(s.out)}${s.speed ? ` · ${s.speed}×` : ""}</dd><dt>Type</dt><dd>${esc(s.kind)}</dd></dl>`;
+    if (MULTI) h += `<p class="small">${hook ? `A change here goes into ${esc(V.name)} only.` : `A change here goes into all ${VS.length} hooks (${VS.map((x) => esc(x.name)).join(", ")}).`}</p>`;
     if (st.cand !== null) {
       const b = cfg.bin[st.cand];
       h += `<div class="cand"><span class="thumb" style="${frameBg(cfg.binSprite, b.thumb, 1, 64)}"></span><div><b>${esc(b.name)}</b><div class="small">${esc(b.folder)} · ${b.kind === "image" ? "image" : sec(b.d)}</div></div></div>
@@ -319,7 +366,7 @@ input[type=range]{accent-color:var(--accent)}
     const items = cfg.bin.filter((b) => (st.filter === "all" || (st.filter === "used") === b.used) && (!q || (b.name + " " + b.folder).toLowerCase().includes(q)));
     $("bincount").textContent = `${items.length} of ${cfg.bin.length}`;
     $("bin").innerHTML = items.map((b) => `<button class="card${st.cand === b.k ? " sel" : ""}" type="button" draggable="true" data-k="${b.k}" title="${esc(b.name)}">
-        <span class="thumb" data-k="${b.k}" style="${frameBg(cfg.binSprite, b.thumb, 0, 92)}"></span><b>${esc(b.name)}</b>
+        <span class="thumb" data-k="${b.k}"></span><b>${esc(b.name)}</b>
         <i><span>${esc(b.folder)}</span><span class="${b.used ? "used" : ""}">${b.used ? "in edit" : b.kind === "image" ? "img" : sec(b.d)}</span></i></button>`).join("");
     $("bin").querySelectorAll(".card").forEach((el) => {
       const k = +el.dataset.k, th = el.querySelector(".thumb");
@@ -338,7 +385,8 @@ input[type=range]{accent-color:var(--accent)}
   const LKEY = `vs-timeline:${cfg.id}`;
   const local = { read() { try { return JSON.parse(localStorage.getItem(LKEY) || "[]"); } catch { return []; } }, write(r) { try { localStorage.setItem(LKEY, JSON.stringify(r)); } catch { /* blocked */ } } };
   let store = null, unsub = null;
-  const label = (c) => c.action === "replace" ? `Shot ${c.seg + 1} → ${c.src_name}${c.in ? ` from ${(+c.in).toFixed(1)} s` : ""}` : c.action === "remove" ? `Remove shot ${c.seg + 1}` : c.action === "trim" ? `Shot ${c.seg + 1} starts at ${(+c.in).toFixed(1)} s` : `Shot ${c.seg + 1}: ${c.text}`;
+  const where = (c) => !MULTI ? "" : c.scope === "body" ? "Body · " : `${rowVariant(c)} hook · `;
+  const label = (c) => { const n = `${where(c)}shot ${c.seg + 1}`; return c.action === "replace" ? `${n} → ${c.src_name}${c.in ? ` from ${(+c.in).toFixed(1)} s` : ""}` : c.action === "remove" ? `Remove ${n}` : c.action === "trim" ? `${n} starts at ${(+c.in).toFixed(1)} s` : `${n}: ${c.text}`; };
   function setStatus(m, warn) { $("status").textContent = m; $("status").classList.toggle("warn", !!warn); }
   function useLocal(reason) {
     if (unsub) { try { unsub(); } catch { /* closed */ } unsub = null; }
@@ -366,25 +414,27 @@ input[type=range]{accent-color:var(--accent)}
   }
   async function addChange(c) {
     if (!store) return;
-    const s = cfg.shots[c.seg];
-    const dup = st.changes.find((x) => x.seg === c.seg && x.action === c.action && (c.action === "replace" || c.action === "remove" || c.action === "trim"));
+    const s = V.shots[c.seg], body = MULTI ? s.body : s.body;
+    const row = { ...c, variant: V.name, ...(body ? { scope: "body", body } : { scope: "hook" }) };
+    const same = (x) => onShot(x, s);
+    const dup = st.changes.find((x) => same(x) && x.action === c.action && c.action !== "note");
     try {
       if (dup) await store.remove(dup.id);
-      if (c.action === "remove") for (const x of st.changes.filter((x) => x.seg === c.seg && x.action === "replace")) await store.remove(x.id);
-      await store.add({ ...c, shot_name: s.name, shot_t: s.t, created: Date.now(), version: cfg.version, ...(st.me ? { by: st.me } : {}) });
-      setStatus(st.mode === "db" ? `Saved: ${label(c)}` : `Kept on this device: ${label(c)}`, st.mode !== "db" && !!window.claude?.use);
+      if (c.action === "remove") for (const x of st.changes.filter((x) => same(x) && x.action === "replace")) await store.remove(x.id);
+      await store.add({ ...row, shot_name: s.name, shot_t: s.t, created: Date.now(), version: cfg.version, ...(st.me ? { by: st.me } : {}) });
+      setStatus(st.mode === "db" ? `Saved: ${label(row)}` : `Kept on this device: ${label(row)}`, st.mode !== "db" && !!window.claude?.use);
     } catch (e) { setStatus("That didn't save. Try again.", true); }
   }
   function render() {
+    const rows = st.changes.filter(visible).sort((a, b) => (a.shot_t || 0) - (b.shot_t || 0) || a.created - b.created);
     const n = st.changes.length;
-    $("count").textContent = `${n} change${n === 1 ? "" : "s"}`; $("count").classList.toggle("on", n > 0);
-    const rows = [...st.changes].sort((a, b) => a.seg - b.seg || a.created - b.created);
+    $("count").textContent = `${n} change${n === 1 ? "" : "s"}${MULTI ? " (all hooks)" : ""}`; $("count").classList.toggle("on", n > 0);
     $("chg").innerHTML = rows.length ? rows.map((c) => `<div class="ch"><span class="tag ${c.action}">${c.action}</span><span>${esc(label(c))} <span class="small tc">@ ${tc(c.shot_t || 0)}</span></span><button class="btn" type="button" data-id="${esc(c.id)}">Undo</button></div>`).join("")
-      : `<p class="small">No changes yet. Drag a bin clip onto a shot to swap it, drag a shot to the remove box, or select a shot to move its start or leave a note.</p>`;
+      : `<p class="small">No changes ${MULTI ? `in ${esc(V.name)} yet` : "yet"}. Drag a bin clip onto a shot to swap it, drag a shot to the remove box, or select a shot to move its start or leave a note.${MULTI ? " Body shots are shared: a change there goes into every hook." : ""}</p>`;
     $("chg").querySelectorAll("button[data-id]").forEach((b) => b.onclick = () => store.remove(b.dataset.id).catch(() => setStatus("That didn't undo. Try again.", true)));
-    drawTimeline(); drawInspector();
+    drawTimeline(); drawInspector(); drawTabs();
   }
-  const exportRows = () => [...st.changes].sort((a, b) => a.seg - b.seg).map(({ id, ...c }) => c);
+  const exportRows = () => [...st.changes].sort((a, b) => (a.shot_t || 0) - (b.shot_t || 0)).map(({ id, ...c }) => c);
   $("copy").onclick = async () => {
     const txt = exportRows().map((c) => `${tc(c.shot_t || 0)} ${label(c)}`).join("\n") + `\n\nJSON for vs timeline apply:\n` + JSON.stringify(exportRows());
     try { await navigator.clipboard.writeText(txt); setStatus("Changes copied. Paste them to Claude."); } catch { setStatus("Copy blocked here. Use Export JSON.", true); }
@@ -398,6 +448,6 @@ input[type=range]{accent-color:var(--accent)}
   };
   $("refresh").onclick = () => connect();
 
-  drawBin(); drawTimeline(); connect();
+  setMeta(); drawTabs(); buildHeads(); drawBin(); drawTimeline(); connect();
 }
 </script>
