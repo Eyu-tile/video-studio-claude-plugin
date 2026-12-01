@@ -183,7 +183,7 @@ def cmd_make(a):
 
     thumbs, pngs, used = {}, [], set()
     vcfg = []
-    max_mb = min(a.max_mb, max(5.0, 40.0 / len(variants)))
+    max_mb = a.max_mb  # per hook file; a published file may be up to 15 MB
     for vi, (v, edl, kk) in enumerate(zip(variants, edls, keys)):
         info = probe(str(v["video"]))
         dur = float(info["duration"] or 0)
@@ -458,7 +458,7 @@ def main():
     m.add_argument("--title")
     m.add_argument("--bin", help="comma list of project folders for the bin (default raw,assets/graphics,work/gfx)")
     m.add_argument("--max-bin", type=int, default=160)
-    m.add_argument("--max-mb", type=float, default=12.0)
+    m.add_argument("--max-mb", type=float, default=14.0, help="size of each hook's program copy (published files: 15 MB max)")
     m.add_argument("-o", "--out")
     ap_ = sub.add_parser("apply")
     ap_.add_argument("target", help="the timeline folder (every hook) or one EDL")
