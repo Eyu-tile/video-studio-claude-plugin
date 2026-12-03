@@ -1,0 +1,453 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE work: an editor's tool, dense and exact
+   IDEA an NLE edit suite: program monitor, inspector, project bin, tracks below
+   PICTURE the timeline itself: real shot thumbnails at true duration on V1, with voice, music, text and overlays on their own tracks
+   COLOUR graphite room (one dark world in both themes), amber playhead and marks, blue for "replace", red for "remove"
+   TYPE Inter + JetBrains Mono for timecode
+   LAYOUT laptop: monitor | inspector | bin over a full-width timeline; phone: monitor, timeline, inspector, bin stacked */
+:root{color-scheme:dark;--bg:#111317;--panel:#181b20;--raised:#20242b;--line:#2c3139;--fg:#e7e9ec;--muted:#8d95a1;--accent:#f0a640;--ink:#1a1306;--rep:#4c8dff;--del:#ef5b5b;--note:#5cc28a;--font:"Inter",ui-sans-serif,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--font);padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tc{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.app{display:grid;gap:10px;padding-block:10px;min-height:100%;grid-template-rows:auto auto 1fr}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+h1{margin:0;font-size:17px;font-weight:600}
+.chip{padding:2px 8px;border-radius:999px;background:var(--raised);color:var(--muted);font-size:12px;white-space:nowrap}
+.chip.on{background:var(--accent);color:var(--ink);font-weight:600}
+.sp{flex:1}
+.btn{background:var(--raised);border:1px solid var(--line);border-radius:7px;padding:6px 10px;font-size:13px}
+.btn:hover{border-color:var(--muted)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--ink);font-weight:600}
+.btn.rep{border-color:var(--rep);color:#cfe0ff}
+.btn.del{border-color:var(--del);color:#ffd2d2}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.top{display:grid;gap:10px;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,1.25fr);height:clamp(420px,56vh,640px)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;overflow:hidden}
+.ph{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.ph h2{margin:0;font-size:12px;font-weight:600;color:var(--muted)}
+.pb{padding:10px;overflow:auto;min-height:0}
+/* monitor */
+.mon{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px;height:100%}
+.screen{background:#000;border-radius:8px;overflow:hidden;min-height:0;height:100%;max-width:100%;aspect-ratio:var(--ar);margin-inline:auto;justify-self:center}
+.screen video{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+.transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.clock{padding:3px 8px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font-size:13px}
+/* inspector */
+.ins-empty{color:var(--muted);padding:18px 6px;text-align:center}
+.frames{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:10px;max-width:270px}
+.frames span,.thumb{display:block;background-repeat:no-repeat;border-radius:4px;background-color:#222;aspect-ratio:var(--ar)}
+.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 10px;font-size:13px;margin-bottom:10px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;overflow-wrap:anywhere}
+.said{background:var(--bg);border-left:3px solid var(--accent);border-radius:4px;padding:6px 9px;margin:0 0 10px;font-size:13px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.row input[type=number]{width:84px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
+textarea{width:100%;min-height:52px;resize:vertical;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 9px}
+.cand{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:center;background:var(--bg);border:1px solid var(--rep);border-radius:8px;padding:6px;margin-bottom:8px}
+.cand .thumb{width:64px}
+.small{font-size:12px;color:var(--muted)}
+/* bin */
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.tools input{flex:1;min-width:120px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.card{background:var(--raised);border:1px solid transparent;border-radius:8px;padding:4px;display:grid;gap:3px;cursor:grab;text-align:left}
+.card:hover{border-color:var(--muted)}
+.card.sel{border-color:var(--rep);box-shadow:0 0 0 1px var(--rep)}
+.card .thumb{width:100%}
+.card b{font-size:11px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card i{font-style:normal;font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:4px}
+.used{color:var(--accent)}
+/* timeline */
+.tl{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.tlwrap{display:grid;grid-template-columns:78px minmax(0,1fr);min-height:0}
+.heads{display:grid;align-content:start;border-right:1px solid var(--line)}
+.heads div{height:var(--h);display:flex;align-items:center;padding:0 8px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}
+.heads div.v1{height:var(--hv)}
+.heads .rh{height:24px}
+.lanes{overflow-x:auto;overflow-y:hidden;position:relative;-webkit-overflow-scrolling:touch}
+.inner{position:relative}
+.ruler{height:24px;position:relative;border-bottom:1px solid var(--line);cursor:pointer;background:var(--panel)}
+.ruler span{position:absolute;top:3px;font-size:10px;color:var(--muted);font-family:var(--mono);padding-left:3px;border-left:1px solid var(--line);height:21px}
+.lane{position:relative;height:var(--h);border-bottom:1px solid var(--line)}
+.lane.v1{height:var(--hv);background:#14171b}
+.it{position:absolute;top:4px;bottom:4px;border-radius:5px;padding:2px 5px;font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:1px solid rgba(255,255,255,.08)}
+.it.audio{background:#1f4d3a}.it.music{background:#3d2f5c}.it.text{background:#5a4a1f}.it.overlay{background:#22465e}
+.shot{position:absolute;top:4px;bottom:4px;border-radius:5px;overflow:hidden;background-color:#222;background-repeat:repeat-x;border:1px solid #000;cursor:pointer}
+.shot.talk{box-shadow:inset 0 -3px 0 #5cc28a}
+.shot .lab{position:absolute;left:0;right:0;bottom:0;padding:1px 4px;font-size:10px;background:linear-gradient(transparent,rgba(0,0,0,.85));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shot .no{position:absolute;left:3px;top:2px;font-size:10px;font-weight:600;background:rgba(0,0,0,.65);border-radius:3px;padding:0 3px}
+.shot.sel{outline:2px solid var(--accent);outline-offset:-2px;z-index:2}
+.shot.over{outline:2px dashed var(--rep);outline-offset:-2px}
+.shot .mk{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;font-weight:600;text-align:center;padding:2px}
+.shot.m-replace .mk{background:color-mix(in srgb,var(--rep) 45%,transparent)}
+.shot.m-remove .mk{background:repeating-linear-gradient(135deg,rgba(239,91,91,.55) 0 6px,rgba(0,0,0,.35) 6px 12px)}
+.shot .pin{position:absolute;right:3px;top:2px;width:9px;height:9px;border-radius:50%;background:var(--note)}
+.ph-line{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);pointer-events:none;z-index:5}
+.ph-line::before{content:"";position:absolute;top:0;left:-5px;width:12px;height:9px;background:var(--accent);clip-path:polygon(0 0,100% 0,50% 100%)}
+.trash{border:1px dashed var(--line);border-radius:8px;padding:6px 10px;color:var(--muted);font-size:12px}
+.trash.over{border-color:var(--del);color:#ffd2d2;background:rgba(239,91,91,.12)}
+.zoom{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+input[type=range]{accent-color:var(--accent)}
+/* hooks */
+.tabs{display:flex;gap:4px;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:9px;flex-wrap:wrap}
+.tab{border:0;background:transparent;border-radius:6px;padding:5px 12px;font-size:13px;font-weight:600;color:var(--muted)}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--ink)}
+.tab small{font-weight:400;opacity:.8;margin-left:5px}
+.hookband{position:absolute;top:0;height:24px;background:color-mix(in srgb,var(--accent) 22%,transparent);border-right:2px solid var(--accent);pointer-events:none}
+.hookband b{position:absolute;right:5px;top:4px;font-size:10px;color:var(--accent);font-weight:700}
+.shot.hook{border-color:var(--accent)}
+.shot.hook .no{background:var(--accent);color:var(--ink)}
+.scope{font-size:11px;border-radius:4px;padding:1px 6px;font-weight:600}
+.scope.body{background:#2c3a4f;color:#cfe0ff}.scope.hook{background:var(--accent);color:var(--ink)}
+/* changes */
+.chg{display:grid;gap:6px}
+.ch{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--raised);border-radius:7px;padding:6px 8px;font-size:12px}
+.tag{border-radius:4px;padding:1px 6px;font-size:11px;font-weight:600}
+.tag.replace{background:var(--rep);color:#fff}.tag.remove{background:var(--del);color:#fff}.tag.trim{background:var(--accent);color:var(--ink)}.tag.note{background:var(--note);color:#0b2416}
+.status{font-size:12px;color:var(--muted)}
+.status.warn{color:#ff9b9b}
+@media (max-width:980px){.top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:auto;grid-template-rows:clamp(380px,60vh,560px) minmax(0,420px)}.binp{grid-column:1/-1}}
+@media (max-width:640px){.screen{height:auto;width:min(100%,calc(62vh * 9 / 16))}.top{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 420px}.app{grid-template-rows:auto}}
+</style>
+
+<div class="app">
+  <header>
+    <h1 id="title"></h1><span class="chip" id="ver"></span><span class="chip" id="meta"></span>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Hooks" hidden></nav>
+    <span class="sp"></span>
+    <span class="chip" id="count">0 changes</span>
+    <button class="btn" id="refresh" type="button">Refresh</button>
+    <button class="btn" id="copy" type="button">Copy changes</button>
+    <button class="btn" id="export" type="button">Export JSON</button>
+  </header>
+
+  <div class="top">
+    <section class="panel" aria-label="Program monitor">
+      <div class="ph"><h2>Program</h2><span class="sp"></span><span class="chip" id="mode">Connecting…</span></div>
+      <div class="pb mon">
+        <div class="screen"><video id="v" playsinline preload="metadata"></video></div>
+        <div class="transport">
+          <button class="btn" id="prev" type="button" title="Previous shot ([)">⟨ Shot</button>
+          <button class="btn pri" id="play" type="button" title="Play / pause (Space)">Play</button>
+          <button class="btn" id="next" type="button" title="Next shot (])">Shot ⟩</button>
+          <span class="clock tc"><span id="cur">00:00:00</span> / <span id="dur">00:00:00</span></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Inspector">
+      <div class="ph"><h2>Inspector</h2><span class="sp"></span><span class="small" id="insno"></span></div>
+      <div class="pb" id="ins"><div class="ins-empty">Click a shot on V1 to see what's in it, or drag a clip from the bin onto a shot to swap it.</div></div>
+    </section>
+
+    <section class="panel binp" aria-label="Project bin">
+      <div class="ph"><h2>Project bin</h2><span class="sp"></span><span class="small" id="bincount"></span></div>
+      <div class="pb">
+        <div class="tools">
+          <input id="q" placeholder="Search clips" aria-label="Search clips">
+          <button class="btn chipf" data-f="all" type="button">All</button>
+          <button class="btn chipf" data-f="unused" type="button">Unused</button>
+          <button class="btn chipf" data-f="used" type="button">In this edit</button>
+        </div>
+        <div class="grid" id="bin"></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel tl" aria-label="Timeline">
+    <div class="ph"><h2>Timeline</h2><span class="sp"></span>
+      <div class="trash" id="trash">Drag a shot here to remove it</div>
+      <label class="zoom">Zoom <input type="range" id="zoom" min="1" max="12" step="0.5" value="1" aria-label="Timeline zoom"></label>
+    </div>
+    <div class="tlwrap">
+      <div class="heads" id="heads"></div>
+      <div class="lanes" id="lanes"><div class="inner" id="inner"></div></div>
+    </div>
+    <div class="pb" style="border-top:1px solid var(--line)">
+      <div class="row"><b style="font-size:13px">Changes</b><span class="sp"></span><span class="status" id="status"></span></div>
+      <div class="chg" id="chg"></div>
+    </div>
+  </section>
+</div>
+
+<script id="vs-config" type="application/json">__CONFIG__</script>
+<script>
+{
+  "use strict";
+  const cfg = JSON.parse(document.getElementById("vs-config").textContent);
+  const $ = (id) => document.getElementById(id);
+  const VS = cfg.variants, MULTI = VS.length > 1;
+  let V = VS[0];
+  const v = $("v");
+  const FPS = () => V.fps || 30, D = () => V.duration;
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const tc = (t) => { t = Math.max(0, t); const s = Math.floor(t), f = Math.floor((t - s) * FPS()), p = (n) => String(n).padStart(2, "0"); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}:${p(f)}`; };
+  const sec = (t) => `${(+t).toFixed(2)} s`;
+  document.documentElement.style.setProperty("--ar", `${cfg.aspect[0]} / ${cfg.aspect[1]}`);
+  const st = { changes: [], sel: null, cand: null, filter: "all", q: "", mode: "connecting", me: null };
+  $("title").textContent = cfg.title; $("ver").textContent = cfg.version;
+
+  // ---------- hook tabs: the body is shared, only the opening changes ----------
+  function setMeta() {
+    const hook = V.shots.filter((s) => !s.body).length;
+    $("meta").textContent = MULTI ? `${V.shots.length} shots · hook ${hook} + body ${cfg.bodyShots} · ${tc(D())}` : `${V.shots.length} shots · ${tc(D())}`;
+  }
+  function drawTabs() {
+    if (!MULTI) return;
+    $("tabs").hidden = false;
+    $("tabs").innerHTML = VS.map((x, k) => `<button class="tab" role="tab" type="button" data-k="${k}" aria-selected="${x === V}">${esc(x.name)}<small>${tc(x.hookEnd).slice(3, 8)}</small></button>`).join("");
+    $("tabs").querySelectorAll(".tab").forEach((b) => b.onclick = () => switchTo(VS[+b.dataset.k]));
+  }
+  function switchTo(nv) {
+    if (nv === V) return;
+    const t = v.currentTime || 0, playing = !v.paused, inBody = t >= V.hookEnd;
+    const selShot = st.sel !== null ? V.shots[st.sel] : null;
+    const nt = inBody ? t - V.hookEnd + nv.hookEnd : 0;
+    V = nv;
+    st.sel = selShot && selShot.body ? V.shots.findIndex((s) => s.body === selShot.body) : null;
+    if (st.sel === -1) st.sel = null;
+    v.src = V.video; v.poster = V.poster;
+    v.addEventListener("loadedmetadata", () => { v.currentTime = nt; if (playing) v.play().catch(() => {}); }, { once: true });
+    setMeta(); drawTabs(); buildHeads(); drawTimeline(); drawInspector(); drawBin();
+  }
+  v.src = V.video; v.poster = V.poster;
+
+  // ---------- sprite frames ----------
+  function frameBg(sp, item, f, w) {
+    if (!sp) return "";
+    const k = item * sp.frames + f, sc = w / sp.w;
+    return `background-image:url('${sp.src}');background-size:${sp.cols * sp.w * sc}px auto;background-position:-${(k % sp.cols) * sp.w * sc}px -${Math.floor(k / sp.cols) * sp.h * sc}px`;
+  }
+
+  // ---------- changes on a shot: body changes show in every hook ----------
+  const first = VS[0].name;
+  const rowVariant = (c) => c.variant || first;
+  const onShot = (c, s) => c.scope === "body" ? s.body && c.body === s.body : rowVariant(c) === V.name && c.seg === s.i && !(c.scope === "body");
+  const changeFor = (i) => st.changes.filter((c) => onShot(c, V.shots[i]));
+  const visible = (c) => c.scope === "body" || rowVariant(c) === V.name;
+
+  // ---------- timeline ----------
+  const lanes = $("lanes"), inner = $("inner");
+  if (innerWidth < 640) $("zoom").value = 4;
+  let pps = 8, tracks = [];
+  const H = 34, HV = 64;
+  document.documentElement.style.setProperty("--h", H + "px"); document.documentElement.style.setProperty("--hv", HV + "px");
+  function buildHeads() {
+    tracks = [...V.tracks.filter((t) => t.kind === "overlay" || t.kind === "text"), { id: "V1", label: "V1 Shots", v1: true },
+              ...V.tracks.filter((t) => t.kind === "audio" || t.kind === "music")];
+    $("heads").innerHTML = '<div class="rh"></div>' + tracks.map((t) => `<div class="${t.v1 ? "v1" : ""}">${esc(t.id)} ${t.v1 ? "" : esc(t.label)}</div>`).join("");
+  }
+  function fit() { pps = Math.max(2, (lanes.clientWidth - 8) / D()) * +$("zoom").value; }
+  function drawTimeline() {
+    fit();
+    const W = Math.ceil(D() * pps) + 8, step = [1, 2, 5, 10, 15, 30, 60].find((s) => s * pps >= 56) || 60;
+    let html = `<div class="ruler" id="ruler" style="width:${W}px">`;
+    if (MULTI && V.hookEnd > 0) html += `<div class="hookband" style="left:0;width:${V.hookEnd * pps}px"><b>${esc(V.name)} hook</b></div>`;
+    for (let t = 0; t <= D(); t += step) html += `<span style="left:${t * pps}px">${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}</span>`;
+    html += "</div>";
+    for (const tr of tracks) {
+      if (tr.v1) {
+        html += `<div class="lane v1" style="width:${W}px">` + V.shots.map((s) => {
+          const w = Math.max(3, s.d * pps - 1), ch = changeFor(s.i), rep = ch.find((c) => c.action === "replace"), rem = ch.find((c) => c.action === "remove");
+          const th = cfg.shotSprite, fw = (HV - 10) * th.w / th.h, hook = MULTI && !s.body;
+          const mk = rem ? `<div class="mk">Remove</div>` : rep ? `<div class="mk">→ ${esc(rep.src_name)}</div>` : "";
+          return `<div class="shot ${s.kind}${hook ? " hook" : ""}${st.sel === s.i ? " sel" : ""}${rem ? " m-remove" : rep ? " m-replace" : ""}" draggable="true" data-i="${s.i}" style="left:${s.t * pps}px;width:${w}px;${frameBg(th, s.thumb, 0, fw)};background-repeat:no-repeat"
+                   title="${esc(`${s.i + 1}. ${hook ? V.name + " hook · " : MULTI ? "body · " : ""}${s.name} · ${sec(s.d)}${s.words ? " · “" + s.words + "”" : ""}`)}">
+                   <span class="no">${s.i + 1}</span>${ch.some((c) => c.action === "note") ? '<span class="pin"></span>' : ""}${mk}<span class="lab">${esc(s.name)}</span></div>`;
+        }).join("") + "</div>";
+      } else {
+        html += `<div class="lane" style="width:${W}px">` + tr.items.map((it) =>
+          `<div class="it ${tr.kind}" style="left:${it.t * pps}px;width:${Math.max(3, it.d * pps - 1)}px" title="${esc(it.name)}">${esc(it.name)}</div>`).join("") + "</div>";
+      }
+    }
+    html += `<div class="ph-line" id="phl"></div>`;
+    inner.style.width = W + "px"; inner.innerHTML = html;
+    $("ruler").addEventListener("pointerdown", (e) => { const r = inner.getBoundingClientRect(); seek((e.clientX - r.left) / pps); });
+    inner.querySelectorAll(".shot").forEach(bindShot);
+    tick();
+  }
+  function bindShot(el) {
+    const i = +el.dataset.i;
+    el.addEventListener("click", () => select(i, true));
+    el.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", "shot:" + i); e.dataTransfer.effectAllowed = "move"; });
+    el.addEventListener("dragover", (e) => { e.preventDefault(); el.classList.add("over"); });
+    el.addEventListener("dragleave", () => el.classList.remove("over"));
+    el.addEventListener("drop", (e) => {
+      e.preventDefault(); el.classList.remove("over");
+      const d = e.dataTransfer.getData("text/plain");
+      if (d.startsWith("bin:")) { select(i, false); setCand(+d.slice(4)); }
+    });
+  }
+  const trash = $("trash");
+  trash.addEventListener("dragover", (e) => { e.preventDefault(); trash.classList.add("over"); });
+  trash.addEventListener("dragleave", () => trash.classList.remove("over"));
+  trash.addEventListener("drop", (e) => {
+    e.preventDefault(); trash.classList.remove("over");
+    const d = e.dataTransfer.getData("text/plain");
+    if (d.startsWith("shot:")) addChange({ action: "remove", seg: +d.slice(5) });
+  });
+  $("zoom").addEventListener("input", () => { const c = lanes.scrollLeft / pps; drawTimeline(); lanes.scrollLeft = c * pps; });
+  new ResizeObserver(() => drawTimeline()).observe(lanes);
+
+  // ---------- player ----------
+  const shotAt = (t) => V.shots.findIndex((s) => t >= s.t - 1e-3 && t < s.t + s.d);
+  function seek(t) { v.currentTime = Math.max(0, Math.min(D() - 0.05, t)); }
+  function tick() {
+    const t = v.currentTime || 0;
+    $("cur").textContent = tc(t); $("dur").textContent = tc(D());
+    const ph = $("phl"); if (ph) ph.style.left = t * pps + "px";
+    if (!v.paused) { const x = t * pps; if (x < lanes.scrollLeft || x > lanes.scrollLeft + lanes.clientWidth - 30) lanes.scrollLeft = x - 40; }
+  }
+  const loop = () => { tick(); if (!v.paused) requestAnimationFrame(loop); };
+  v.addEventListener("play", () => { $("play").textContent = "Pause"; loop(); });
+  v.addEventListener("pause", () => { $("play").textContent = "Play"; tick(); });
+  v.addEventListener("seeked", tick); v.addEventListener("timeupdate", tick);
+  $("play").onclick = () => (v.paused ? v.play().catch(() => {}) : v.pause());
+  const jump = (dir) => { const i = shotAt(v.currentTime + 0.01); const j = Math.max(0, Math.min(V.shots.length - 1, (i < 0 ? 0 : i) + dir)); select(j, true); };
+  $("prev").onclick = () => jump(-1); $("next").onclick = () => jump(1);
+  document.addEventListener("keydown", (e) => {
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) return;
+    if (e.key === " ") { e.preventDefault(); $("play").click(); }
+    else if (e.key === "[") jump(-1); else if (e.key === "]") jump(1);
+    else if (MULTI && /^[1-9]$/.test(e.key) && VS[+e.key - 1]) switchTo(VS[+e.key - 1]);
+    else if ((e.key === "Delete" || e.key === "Backspace") && st.sel !== null) addChange({ action: "remove", seg: st.sel });
+  });
+
+  // ---------- inspector ----------
+  function select(i, doSeek) {
+    st.sel = i; if (doSeek) { v.pause(); seek(V.shots[i].t + 0.02); }
+    drawTimeline(); drawInspector();
+  }
+  function setCand(k) { st.cand = k; drawBin(); drawInspector(); }
+  function drawInspector() {
+    const box = $("ins");
+    if (st.sel === null) { $("insno").textContent = ""; box.innerHTML = `<div class="ins-empty">Click a shot on V1 to see what's in it, or drag a clip from the bin onto a shot to swap it.</div>`; return; }
+    const s = V.shots[st.sel], sp = cfg.shotSprite, ch = changeFor(s.i), hook = MULTI && !s.body;
+    $("insno").innerHTML = `${MULTI ? `<span class="scope ${hook ? "hook" : "body"}">${hook ? esc(V.name) + " hook only" : "Body · every hook"}</span> ` : ""}Shot ${s.i + 1} of ${V.shots.length}`;
+    const fw = Math.max(60, Math.min(270, box.clientWidth - 28) / 3 - 3);
+    let h = `<div class="frames">${[0, 1, 2].map((f) => `<span style="${frameBg(sp, s.thumb, f, fw)}"></span>`).join("")}</div>`;
+    if (s.words) h += `<p class="said">“${esc(s.words)}”</p>`;
+    h += `<dl class="kv"><dt>On screen</dt><dd class="tc">${tc(s.t)} – ${tc(s.t + s.d)} (${sec(s.d)})</dd><dt>Clip</dt><dd>${esc(s.name)}</dd>
+          <dt>Source in/out</dt><dd class="tc">${sec(s.in)} – ${sec(s.out)}${s.speed ? ` · ${s.speed}×` : ""}</dd><dt>Type</dt><dd>${esc(s.kind)}</dd></dl>`;
+    if (MULTI) h += `<p class="small">${hook ? `A change here goes into ${esc(V.name)} only.` : `A change here goes into all ${VS.length} hooks (${VS.map((x) => esc(x.name)).join(", ")}).`}</p>`;
+    if (st.cand !== null) {
+      const b = cfg.bin[st.cand];
+      h += `<div class="cand"><span class="thumb" style="${frameBg(cfg.binSprite, b.thumb, 1, 64)}"></span><div><b>${esc(b.name)}</b><div class="small">${esc(b.folder)} · ${b.kind === "image" ? "image" : sec(b.d)}</div></div></div>
+            <div class="row">${b.kind === "image" ? "" : `<label class="small" for="rin">Start at</label><input type="number" id="rin" min="0" step="0.1" value="${Math.min(0.3, Math.max(0, b.d - s.d)).toFixed(1)}"><span class="small">s</span>`}
+            <button class="btn rep" id="doRep" type="button">Replace shot ${s.i + 1}</button><button class="btn" id="noRep" type="button">Cancel</button></div>
+            ${b.kind !== "image" && b.d < s.d * 0.75 ? `<p class="small" style="color:#ffb27a">This clip is ${sec(b.d)}; the shot needs ${sec(s.d)}. It will run short.</p>` : ""}`;
+    } else h += `<p class="small">Drag a clip from the bin onto this shot, or click a bin clip to pick it.</p>`;
+    h += `<div class="row"><label class="small" for="tin">Move start to</label><input type="number" id="tin" min="0" step="0.1" value="${s.in.toFixed(1)}"><span class="small">s in the source</span><button class="btn" id="doTrim" type="button">Set</button></div>
+          <textarea id="nt" placeholder="Note on this shot (e.g. the label is wrong, use the bottle close-up)"></textarea>
+          <div class="row" style="margin-top:6px"><button class="btn" id="doNote" type="button">Add note</button><span class="sp"></span><button class="btn del" id="doDel" type="button">Remove shot</button></div>`;
+    if (ch.length) h += `<p class="small">On this shot: ${ch.map((c) => esc(label(c))).join(" · ")}</p>`;
+    box.innerHTML = h;
+    $("doDel").onclick = () => addChange({ action: "remove", seg: s.i });
+    $("doTrim").onclick = () => addChange({ action: "trim", seg: s.i, in: +$("tin").value });
+    $("doNote").onclick = () => { const t = $("nt").value.trim(); if (t) addChange({ action: "note", seg: s.i, text: t }); };
+    if (st.cand !== null) {
+      $("noRep").onclick = () => setCand(null);
+      $("doRep").onclick = () => { const b = cfg.bin[st.cand]; addChange({ action: "replace", seg: s.i, src: b.ref, src_name: b.name, in: $("rin") ? +$("rin").value : 0 }); st.cand = null; drawBin(); };
+    }
+  }
+
+  // ---------- bin ----------
+  function drawBin() {
+    const q = st.q.toLowerCase();
+    const items = cfg.bin.filter((b) => (st.filter === "all" || (st.filter === "used") === b.used) && (!q || (b.name + " " + b.folder).toLowerCase().includes(q)));
+    $("bincount").textContent = `${items.length} of ${cfg.bin.length}`;
+    $("bin").innerHTML = items.map((b) => `<button class="card${st.cand === b.k ? " sel" : ""}" type="button" draggable="true" data-k="${b.k}" title="${esc(b.name)}">
+        <span class="thumb" data-k="${b.k}"></span><b>${esc(b.name)}</b>
+        <i><span>${esc(b.folder)}</span><span class="${b.used ? "used" : ""}">${b.used ? "in edit" : b.kind === "image" ? "img" : sec(b.d)}</span></i></button>`).join("");
+    $("bin").querySelectorAll(".card").forEach((el) => {
+      const k = +el.dataset.k, th = el.querySelector(".thumb");
+      th.setAttribute("style", frameBg(cfg.binSprite, cfg.bin[k].thumb, 0, th.clientWidth || 92));
+      el.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", "bin:" + k); e.dataTransfer.effectAllowed = "copy"; });
+      el.addEventListener("click", () => setCand(st.cand === k ? null : k));
+      el.addEventListener("pointermove", (e) => { const r = el.getBoundingClientRect(), f = Math.min(2, Math.floor((e.clientX - r.left) / r.width * 3)); th.setAttribute("style", frameBg(cfg.binSprite, cfg.bin[k].thumb, f, th.clientWidth || 92)); });
+      el.addEventListener("pointerleave", () => th.setAttribute("style", frameBg(cfg.binSprite, cfg.bin[k].thumb, 0, th.clientWidth || 92)));
+    });
+  }
+  $("q").addEventListener("input", (e) => { st.q = e.target.value; drawBin(); });
+  document.querySelectorAll(".chipf").forEach((b) => b.onclick = () => { st.filter = b.dataset.f; document.querySelectorAll(".chipf").forEach((x) => x.classList.toggle("pri", x === b)); drawBin(); });
+  document.querySelector('.chipf[data-f="all"]').classList.add("pri");
+
+  // ---------- changes: shared list when this viewer can write it, this device otherwise ----------
+  const LKEY = `vs-timeline:${cfg.id}`;
+  const local = { read() { try { return JSON.parse(localStorage.getItem(LKEY) || "[]"); } catch { return []; } }, write(r) { try { localStorage.setItem(LKEY, JSON.stringify(r)); } catch { /* blocked */ } } };
+  let store = null, unsub = null;
+  const where = (c) => !MULTI ? "" : c.scope === "body" ? "Body · " : `${rowVariant(c)} hook · `;
+  const label = (c) => { const n = `${where(c)}shot ${c.seg + 1}`; return c.action === "replace" ? `${n} → ${c.src_name}${c.in ? ` from ${(+c.in).toFixed(1)} s` : ""}` : c.action === "remove" ? `Remove ${n}` : c.action === "trim" ? `${n} starts at ${(+c.in).toFixed(1)} s` : `${n}: ${c.text}`; };
+  function setStatus(m, warn) { $("status").textContent = m; $("status").classList.toggle("warn", !!warn); }
+  function useLocal(reason) {
+    if (unsub) { try { unsub(); } catch { /* closed */ } unsub = null; }
+    let mem = local.read();
+    const save = () => { local.write(mem); st.changes = mem; render(); };
+    store = { add: async (c) => { c.id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); mem = [...mem, c]; save(); }, remove: async (id) => { mem = mem.filter((c) => c.id !== id); save(); } };
+    st.mode = "local"; $("mode").textContent = window.claude?.use ? "NOT sent · this device" : "Saved in this browser";
+    if (reason) setStatus(reason + " Use Copy changes or Export JSON to send them.", !!window.claude?.use);
+    st.changes = mem; render();
+  }
+  async function connect() {
+    if (!(window.claude && window.claude.use)) { useLocal("Opened as a file: changes stay in this browser."); return; }
+    const safe = (n) => Promise.resolve().then(() => window.claude.use(n)).catch(() => null);
+    const [db, user] = await Promise.all([safe("db"), safe("user")]);
+    if (!db) { useLocal("Shared changes aren't available on your link."); return; }
+    let w = null;
+    if (user) { try { st.me = await user.id(); } catch { /* anonymous */ } try { w = await user.can("data.write"); } catch { /* unknown */ } }
+    if (w === false) { useLocal("Your access lets you look but not post changes."); return; }
+    const col = db.collection("changes");
+    store = { add: async (c) => { await col.add(c); }, remove: async (id) => { await col.doc(id).delete(); } };
+    st.mode = "db"; $("mode").textContent = "Shared · live";
+    const timer = setTimeout(() => setStatus("Changes can't be reached yet. Press Refresh.", true), 10000);
+    unsub = col.onSnapshot((snap) => { clearTimeout(timer); st.changes = snap.docs.map((d) => ({ id: d.id, ...d.data() })); render(); },
+                           () => { clearTimeout(timer); setStatus("Changes stopped updating. Press Refresh.", true); });
+  }
+  async function addChange(c) {
+    if (!store) return;
+    const s = V.shots[c.seg], body = MULTI ? s.body : s.body;
+    const row = { ...c, variant: V.name, ...(body ? { scope: "body", body } : { scope: "hook" }) };
+    const same = (x) => onShot(x, s);
+    const dup = st.changes.find((x) => same(x) && x.action === c.action && c.action !== "note");
+    try {
+      if (dup) await store.remove(dup.id);
+      if (c.action === "remove") for (const x of st.changes.filter((x) => same(x) && x.action === "replace")) await store.remove(x.id);
+      await store.add({ ...row, shot_name: s.name, shot_t: s.t, created: Date.now(), version: cfg.version, ...(st.me ? { by: st.me } : {}) });
+      setStatus(st.mode === "db" ? `Saved: ${label(row)}` : `Kept on this device: ${label(row)}`, st.mode !== "db" && !!window.claude?.use);
+    } catch (e) { setStatus("That didn't save. Try again.", true); }
+  }
+  function render() {
+    const rows = st.changes.filter(visible).sort((a, b) => (a.shot_t || 0) - (b.shot_t || 0) || a.created - b.created);
+    const n = st.changes.length;
+    $("count").textContent = `${n} change${n === 1 ? "" : "s"}${MULTI ? " (all hooks)" : ""}`; $("count").classList.toggle("on", n > 0);
+    $("chg").innerHTML = rows.length ? rows.map((c) => `<div class="ch"><span class="tag ${c.action}">${c.action}</span><span>${esc(label(c))} <span class="small tc">@ ${tc(c.shot_t || 0)}</span></span><button class="btn" type="button" data-id="${esc(c.id)}">Undo</button></div>`).join("")
+      : `<p class="small">No changes ${MULTI ? `in ${esc(V.name)} yet` : "yet"}. Drag a bin clip onto a shot to swap it, drag a shot to the remove box, or select a shot to move its start or leave a note.${MULTI ? " Body shots are shared: a change there goes into every hook." : ""}</p>`;
+    $("chg").querySelectorAll("button[data-id]").forEach((b) => b.onclick = () => store.remove(b.dataset.id).catch(() => setStatus("That didn't undo. Try again.", true)));
+    drawTimeline(); drawInspector(); drawTabs();
+  }
+  const exportRows = () => [...st.changes].sort((a, b) => (a.shot_t || 0) - (b.shot_t || 0)).map(({ id, ...c }) => c);
+  $("copy").onclick = async () => {
+    const txt = exportRows().map((c) => `${tc(c.shot_t || 0)} ${label(c)}`).join("\n") + `\n\nJSON for vs timeline apply:\n` + JSON.stringify(exportRows());
+    try { await navigator.clipboard.writeText(txt); setStatus("Changes copied. Paste them to Claude."); } catch { setStatus("Copy blocked here. Use Export JSON.", true); }
+  };
+  $("export").onclick = async () => {
+    const data = JSON.stringify(exportRows(), null, 1), file = `${cfg.id}-changes.json`;
+    const dl = window.claude?.use ? await window.claude.use("downloads").catch(() => null) : null;
+    if (dl) { try { await dl.save({ filename: file, data }); setStatus("Changes saved as a file."); } catch (e) { setStatus("Download cancelled.", false); } return; }
+    if (window.claude?.use) { setStatus("Download isn't available here. Use Copy changes.", true); return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: "application/json" })); a.download = file; document.body.appendChild(a); a.click(); a.remove();
+  };
+  $("refresh").onclick = () => connect();
+
+  setMeta(); drawTabs(); buildHeads(); drawBin(); drawTimeline(); connect();
+}
+</script>

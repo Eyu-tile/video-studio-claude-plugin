@@ -156,7 +156,9 @@ client made it a rule). Create the project file from the template in `comments/R
 `vs render ... -o $P/out/final.mp4 --preset <platform> --captions ...` (no `--preview`), `vs qa ... --brand <Client>` again (a
 broken MUST lesson fails),
 then `/video-export` for other formats, thumbnails and `.srt`. Report the file paths, length, and QA.
-Then, every time a task finishes: offer the review page and social posting together (`/video-review`,
+Then, every time a finished edit or ad is rendered, build and publish its timeline page right away, without asking
+(`vs timeline make`, see `/video-review`; an ad with hooks gets ONE page with a tab per hook), and give its link with
+the review page. Every time a task finishes: offer the review page and social posting together (`/video-review`,
 `/social-post`: read `vs present pref` and `vs social pref`; whatever says `ask` goes into ONE AskUserQuestion call:
 "Present it in a Frame.io-style review page?" and "Post it to social media?"). Nothing is posted without the
 person approving the exact post plan.
