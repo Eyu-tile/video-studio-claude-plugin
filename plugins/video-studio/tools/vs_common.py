@@ -6,6 +6,11 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
+# `vs ... | head` should stop quietly like any Unix tool, not print a BrokenPipeError traceback.
+if hasattr(__import__("signal"), "SIGPIPE"):
+    import signal
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+
 FILLERS = {
     "um", "umm", "uh", "uhh", "erm", "er", "ah", "hmm", "mm", "mhm",
     "like,", "you know", "i mean", "sort of", "kind of",
