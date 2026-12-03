@@ -136,7 +136,9 @@ def write_texts_ass(texts, path, W, H, font, safe=None):
             elif align in (7, 8, 9):
                 mv = max(mv, safe["top"] + 0.02)
             ml, mr = max(ml, int(W * (safe["left"] + 0.02))), max(mr, int(W * (safe["right"] + 0.02)))
-        styles.append(f"Style: T{i},{t.get('font', font)},{size},{col},{col},{ass_color('#000000')},{back},"
+        # BorderStyle 3 (opaque box): libass fills the box with OutlineColour, not BackColour
+        edge = ass_color(box) if box else ass_color("#000000")
+        styles.append(f"Style: T{i},{t.get('font', font)},{size},{col},{col},{edge},{back},"
                       f"{-1 if t.get('bold', True) else 0},0,0,0,100,100,0,0,{border},{outline},0,{align},{ml},{mr},{int(H * mv)},1")
         anim = t.get("anim", "fade")
         tag = {"pop": r"{\fad(60,120)\fscx70\fscy70\t(0,160,\fscx100\fscy100)}", "fade": r"{\fad(150,150)}",
