@@ -20,7 +20,8 @@ Script (work/gen/<v>.script.json, written by Claude from the ad plan):
   vs gen plan work/gen/v1.script.json            -> work/gen/v1.jobs.json (+ printed plan, generation count)
   vs gen next work/gen/v1.jobs.json              the jobs that are ready now, with their full inputs
   vs gen done work/gen/v1.jobs.json <job> --url <result url> [--model seedance-2.5 --credits 3.8 --ref <asset id>]
-  vs gen fail work/gen/v1.jobs.json <job> --why "..."        (then edit the prompt and `vs gen retry`)
+  vs gen fail work/gen/v1.jobs.json <job> --why "..." [--credits 3.8]  (then edit the prompt and `vs gen retry`)
+  done and fail are also written to the brand's generation ledger (vs spend recall / report)
   vs gen retry work/gen/v1.jobs.json <job>
   vs gen list work/gen/v1.jobs.json
   vs gen fetch work/gen/v1.jobs.json --project <dir>        download results to raw/gen/, check, log credits
@@ -175,6 +176,18 @@ def find(doc, jid):
     return j
 
 
+def to_ledger(jobs_path, j, outcome, why=None, credits=None, model=None):
+    """Record the generation in the brand's ledger (vs spend): cost, prompt, kept or rejected and why."""
+    try:
+        import spend
+        parts = Path(jobs_path).resolve().parts
+        project = parts[parts.index("projects") + 1] if "projects" in parts[:-1] else None
+        spend.record(project=project, name=j["id"], kind=j.get("kind"), prompt=j.get("prompt") or j.get("text"),
+                     model=model or j.get("model"), credits=credits, outcome=outcome, why=why, provider="gen")
+    except Exception as e:  # noqa: BLE001 - the ledger must never break the job flow
+        print(f"note: not logged to vs spend ({e})", file=sys.stderr)
+
+
 def cmd_done(a):
     doc = load_json(a.jobs)
     j = find(doc, a.id)
@@ -185,6 +198,7 @@ def cmd_done(a):
                                      ("credits", a.credits)) if v is not None}
     j["finished"] = time.strftime("%Y-%m-%d %H:%M")
     save_json(a.jobs, doc)
+    to_ledger(a.jobs, j, "kept", credits=a.credits, model=a.model)
     print(f"{a.id}: done. Ready next: {', '.join(x['id'] for x in ready(doc)) or 'nothing'}")
 
 
@@ -193,6 +207,7 @@ def cmd_fail(a):
     j = find(doc, a.id)
     j["status"], j["why"] = "failed", a.why
     save_json(a.jobs, doc)
+    to_ledger(a.jobs, j, "rejected", why=a.why, credits=a.credits, model=a.model)
     print(f"{a.id}: failed ({a.why}). Edit its prompt in {a.jobs}, then: vs gen retry {a.jobs} {a.id}")
 
 
@@ -359,6 +374,8 @@ def main():
     f.add_argument("jobs")
     f.add_argument("id")
     f.add_argument("--why", required=True)
+    f.add_argument("--credits", type=float, help="what the failed attempt cost (logged by vs spend)")
+    f.add_argument("--model")
     r = sub.add_parser("retry")
     r.add_argument("jobs")
     r.add_argument("id")

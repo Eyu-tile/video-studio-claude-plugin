@@ -50,6 +50,9 @@ def _ffmpeg_log(inp, vf=None, af=None):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "visual":  # vs qa visual ...: shot-by-shot picture review
+        import qa_visual
+        return qa_visual.main()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("input")
     ap.add_argument("--edl")

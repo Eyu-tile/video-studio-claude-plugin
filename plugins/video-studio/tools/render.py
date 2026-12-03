@@ -909,10 +909,18 @@ def splice_render(ctx, groups, sp, venc, aenc, fps, total, out, new_manifest):
     finish(ctx, ga, None, al, total, out)
     jobs.append(["ffmpeg", "-y", "-hide_banner", "-v", "error", *ga.inputs, "-filter_complex", ";".join(ga.filters),
                  "-map", "[aout]", "-t", f"{total:.4f}", "-vn", *aenc, str(audio)])
+    cut_only = False
     if not sp.get("copy"):
         a, b_new = sp["a"], sp["b_new"]
         fa = frame_at(a, fps)
         wgroups = [g for g in groups if g["out_start"] >= a - 1e-6 and g["out_end"] <= b_new + 1e-6]
+        # Shots only removed (or a window shorter than a frame): nothing new to encode, the picture is the old
+        # one's start and end joined at the cut.
+        cut_only = frame_index(b_new, fps) - frame_index(a, fps) <= 0
+        if not wgroups and not cut_only:
+            print("revision window holds no whole shot; rendering everything instead", file=sys.stderr)
+            return False
+    if not sp.get("copy") and not cut_only:
         ctx.only = "video"
         gv = Graph()
         vl, al, _ = build_shots(ctx, gv, wgroups, t0=a)
@@ -956,7 +964,8 @@ def splice_render(ctx, groups, sp, venc, aenc, fps, total, out, new_manifest):
             pieces = sorted(work.glob("old[0-9][0-9][0-9].mp4"))
             if fa > 0:
                 parts.append(pieces[0])
-            parts.append(win)
+            if not cut_only:
+                parts.append(win)
             if fb < old_frames:
                 parts.append(pieces[-1])
         else:
@@ -964,7 +973,8 @@ def splice_render(ctx, groups, sp, venc, aenc, fps, total, out, new_manifest):
         listing.write_text("".join(f"file '{x.resolve()}'\n" for x in parts))
         run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(joined)])
         video = joined
-        what = (f"re-encoded {fmt_ts(sp['a'])}-{fmt_ts(sp['b_new'])} ({sp['b_new'] - sp['a']:.1f} s of {total:.1f} s; "
+        what = (f"shots removed at {fmt_ts(sp['a'])}: joined the rest of {old.name}, remixed the sound" if cut_only else
+                f"re-encoded {fmt_ts(sp['a'])}-{fmt_ts(sp['b_new'])} ({sp['b_new'] - sp['a']:.1f} s of {total:.1f} s; "
                 f"{'; '.join(sp['why'][:3])}), copied the rest from {old.name}, remixed the sound")
     run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-i", str(audio), "-map", "0:v:0", "-map", "1:a:0", "-c", "copy",
          "-t", f"{total:.4f}", "-movflags", "+faststart", str(out)])

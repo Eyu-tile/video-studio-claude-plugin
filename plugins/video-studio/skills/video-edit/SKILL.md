@@ -38,6 +38,10 @@ Tools: `vs <cmd>` (on PATH via this plugin's SessionStart hook; if missing, run
 - Music: `vs beats detect <music> -o $P/work/beats.json`.
 - Two cameras / separate audio: `vs sync` → `/video-multicam`.
 - Look only when needed: `vs filmstrip <f> -o $P/work/x.png --every 10`, then Read the PNG.
+- B-roll you will choose from: `vs library index --project <P> [--brand <Client>]` once per project, then
+  `vs library todo` and write what is on screen for each clip from its sheet (`vs library describe <name>
+  --desc "..." --tags a,b`). Generation prompts and download titles are picked up automatically. The
+  descriptions persist, so later edits and other projects reuse them.
 - Note phone footage flags from probe/ingest: VFR (conformed automatically), HDR (tone-mapped), rotation.
 
 ## 2. Pick the recipe
@@ -72,7 +76,9 @@ Transcript-driven edits:
    reordered). Respect the max length: cut whole ideas, not words. Cut only on word boundaries
    (`words[i].s/.e`; ≥60 ms before the first word, ≥80 ms after the last).
 3. Layer the moves: punch-ins (`zoom` 1.1–1.2 on alternate cuts hides jump cuts), b-roll (the editor's, else stock via
-   `/video-assets` or the `broll-researcher` agent) as overlays/segments,
+   `/video-assets` or the `broll-researcher` agent) as overlays/segments. Every b-roll shot must show what is said
+   over it: after a first draft, `vs broll suggest $P/work/edl.json --project <P> --transcript <draft transcript>`
+   ranks the clips per shot by the spoken words; swap the weak ones (`--changes` + `vs timeline apply`).
    `texts` for key points, `transition_in` only where the style calls for it, music/SFX per `/video-audio`.
 4. Show a cut list, not JSON:
    ```
@@ -97,7 +103,10 @@ vs review $P/work/edl.json --preset reels --captions $P/work/captions.ass \
 ```
 `vs review` lints the EDL, renders a preview, runs QA and writes `work/review/rNN/review.md`: FAILs, WARNs,
 the images to Read (`cuts.png` both sides of every cut, `overview.png`, `texts.png`), what changed since the
-last round, open notes. Loop: read review.md → Read every image listed → fix with `vs edl` (regenerate
+last round, open notes. Then the picture review: `vs qa visual $P/work/edl.json --video <preview> --transcript
+<draft transcript> --project <P> [--brand <Client>]` (black/frozen shots, repeated footage, b-roll shorter than the
+client's minimum, b-roll that does not match its words; Read `board.jpg` and answer review.md's questions per shot).
+With a reference: `vs match <ref> <preview> --edl $P/work/edl.json` and close the gaps it names (pace, hook, motion). Loop: read review.md → Read every image listed → fix with `vs edl` (regenerate
 captions after EDL changes) → `vs review` again. Stop when it exits 0 and the images look right; at most 3
 rounds, then show it and say what you checked and what is left. Long or important edits: spawn
 `video-qa-reviewer`. Iterating on one section: `--range 20-35`.

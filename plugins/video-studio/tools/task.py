@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """Task history by code: deliveries, client feedback, and picking up exactly where you left off.
 
-Each client task (an ad, a cut, a version set) gets a code, e.g. TC0488. Its history lives in
+Each client task (an ad, a cut, a version set) gets a code, e.g. AC0101. Its history lives in
 <workspace>/history/<CODE>.json and <CODE>.md (small text, committed with the workspace, so it survives
 cloud sessions and new machines). Every delivery snapshots the edit's inputs (script, shot list, EDLs,
 builder, project.md) into history/<CODE>/vN/ so a later session can rebuild or change exactly that version.
 
-  vs task new TC0488 --project capturecards-tc0488 --client TrueClean --title "Scale & awareness 1"
-  vs task deliver TC0488 --file out/final/ad.mp4 [--file ...] [--link URL] --note "v2: real people"
-  vs task feedback TC0488 "client: make the hook faster"       (or --file comments.txt; timestamps map via vs notes)
-  vs task resume TC0488            briefing: brief, versions, open feedback, files, next step
-  vs task done TC0488 3 --how "cut the first 2 shots"           mark feedback #3 handled
-  vs task note TC0488 "decision: keep the 84% chip"             decisions and context worth keeping
-  vs task restore TC0488 [--version v2]   put a version's snapshot back into the project (fresh machine)
+  vs task new AC0101 --project acme-ac0101 --client AcmeShoes --title "Scale & awareness 1"
+  vs task deliver AC0101 --file out/final/ad.mp4 [--file ...] [--link URL] --note "v2: real people"
+  vs task feedback AC0101 "client: make the hook faster"       (or --file comments.txt; timestamps map via vs notes)
+  vs task resume AC0101            briefing: brief, versions, open feedback, files, next step
+  vs task done AC0101 3 --how "cut the first 2 shots"           mark feedback #3 handled
+  vs task note AC0101 "decision: keep the 84% chip"             decisions and context worth keeping
+  vs task restore AC0101 [--version v2]   put a version's snapshot back into the project (fresh machine)
   vs task list [--client X] [--open]
-  vs task close TC0488 | reopen TC0488
+  vs task close AC0101 | reopen AC0101
 """
 import argparse
 import hashlib
@@ -56,7 +56,7 @@ def hist_dir():
 
 def tpath(code):
     if not CODE.fullmatch(code):
-        die("task code: letters, digits, '.', '_' or '-' (e.g. TC0488)")
+        die("task code: letters, digits, '.', '_' or '-' (e.g. AC0101)")
     return hist_dir() / f"{code.upper()}.json"
 
 

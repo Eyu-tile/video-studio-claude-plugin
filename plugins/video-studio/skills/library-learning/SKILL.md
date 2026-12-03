@@ -5,7 +5,7 @@ description: Learn a client's footage library from wherever they store it - Goog
 
 # Learning a client library
 
-One library per client or product (`CaptureCards`, `AcmeShoes`): `vs learn ... <Library>`. Output goes in
+One library per client or product (`AcmeShoes`, `NorthPeak`): `vs learn ... <Library>`. Output goes in
 `<workspace>/library/<Library>/resources/`: `ATLAS.md` and `atlas_full.json` (one record per clip),
 `inventory.json`, `sources.json`, `usage.json` and `sheets/`.
 

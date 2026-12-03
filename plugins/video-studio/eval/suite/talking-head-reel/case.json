@@ -1,0 +1,11 @@
+{
+ "title": "Talking-head reel with b-roll cover",
+ "brief": "Cut a 12-20 second vertical (9:16) reel from talk.mp4, the presenter speaking to camera. Cover two moments of the talk with the b-roll clips (broll_hands.mp4, broll_product.mp4), each b-roll shot at least 2 seconds and muted so the voice stays in sync. Put a short title on screen in the first 2 seconds. Loudness about -14 LUFS.",
+ "footage": [
+  {"name": "talk.mp4", "video": "testsrc2=s=540x960:r=30:d=24", "audio": "sine=f=180:d=24:r=48000"},
+  {"name": "broll_hands.mp4", "video": "testsrc=s=540x960:r=30:d=6,hue=h=90", "audio": "anoisesrc=d=6:a=0.05:r=48000"},
+  {"name": "broll_product.mp4", "video": "testsrc2=s=540x960:r=30:d=6,hue=h=300", "audio": "anoisesrc=d=6:a=0.05:r=48000"}
+ ],
+ "expect": {"duration": [12, 20], "aspect": "9:16", "shots_min": 3, "broll_min": 2, "texts_min": 1,
+            "uses": ["talk.mp4", "broll_hands.mp4", "broll_product.mp4"], "lufs": [-14, 1.5], "qa": true, "visual_qa": true}
+}

@@ -8,15 +8,15 @@ mistake before the client sees it again. Every note logged with `vs notes add --
 lessons: a note that repeats one is flagged as a repeat (the lesson failed), and notes that keep coming back across
 projects without a lesson are offered as new lessons by `vs lessons learn`.
 
-  vs lessons brief --brand TrueClean [--kind reels]      the rules to apply before planning (short, ranked)
-  vs lessons add --brand TrueClean --rule "Music at -22 dB or lower under speech" --category music \\
+  vs lessons brief --brand AcmeShoes [--kind reels]      the rules to apply before planning (short, ranked)
+  vs lessons add --brand AcmeShoes --rule "Music at -22 dB or lower under speech" --category music \\
         --check music_gain_max=-22 [--must] [--when reels,ads] [--from work/notes.json:3] [--told]
   vs lessons add --global --rule "..."                    a house rule for every brand (style/lessons.json)
-  vs lessons learn --brand TrueClean [--notes work/notes.json]   notes not yet turned into lessons + repeated feedback
+  vs lessons learn --brand AcmeShoes [--notes work/notes.json]   notes not yet turned into lessons + repeated feedback
   vs lessons none work/notes.json 4 5                     those notes were one-offs (not a lesson)
-  vs lessons check work/edl.json --brand TrueClean [--captions work/c.ass] [--video out/final.mp4]
-  vs lessons list --brand TrueClean [--all]   |   vs lessons retire --brand TrueClean L3 --why "client changed mind"
-  vs lessons edit --brand TrueClean L3 --rule "..." --check music_gain_max=-24   |   vs lessons checks
+  vs lessons check work/edl.json --brand AcmeShoes [--captions work/c.ass] [--video out/final.mp4]
+  vs lessons list --brand AcmeShoes [--all]   |   vs lessons retire --brand AcmeShoes L3 --why "client changed mind"
+  vs lessons edit --brand AcmeShoes L3 --rule "..." --check music_gain_max=-24   |   vs lessons checks
 
 Files: <workspace>/library/<Brand>/lessons.json + LESSONS.md, feedback.jsonl (every note, for spotting repeats);
 house rules: <workspace>/style/lessons.json + LESSONS.md.
@@ -58,6 +58,7 @@ CHECKS = {
     "sfx_per_min_max": "at most this many sound effects per minute",
     "shot_min": "no shot shorter than this many seconds",
     "shot_max": "no shot longer than this many seconds",
+    "broll_min": "no b-roll shot (a muted segment) shorter than this many seconds",
     "hook_max": "the first shot ends by this many seconds",
     "duration_max": "the video is at most this long (s)",
     "duration_min": "the video is at least this long (s)",
@@ -96,7 +97,7 @@ def workspace():
 def brand_dir(brand):
     """library/<Brand>/, matching an existing folder whatever its case."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._&-]{0,60}", brand or ""):
-        die("brand: letters, digits, space, '.', '_', '&' or '-' (the library folder name, e.g. TrueClean)")
+        die("brand: letters, digits, space, '.', '_', '&' or '-' (the library folder name, e.g. AcmeShoes)")
     lib = workspace() / "library"
     if lib.is_dir():
         for d in lib.iterdir():
@@ -296,10 +297,11 @@ def run_checks(lessons, edl=None, captions=None, video=None):
     """[(lesson, ok, detail)] for every active lesson that has a check this input can answer."""
     from vs_common import timeline, total_duration
     res = []
-    shots, total, sources, music_gains = [], None, [], []
+    shots, brolls, total, sources, music_gains = [], [], None, [], []
     if edl is not None:
         tl = [g for g in timeline(edl) if not g.get("join")]
         shots = [(i + 1, g["out_end"] - g["out_start"]) for i, g in enumerate(tl)]
+        brolls = [(i + 1, g["out_end"] - g["out_start"]) for i, g in enumerate(tl) if g["seg"].get("mute")]
         total = total_duration(edl)
         sources = [str(s.get("src", "")) for s in edl.get("segments", [])]
         sources += [str(o.get("file", "")) for o in edl.get("overlays", []) or []]
@@ -334,6 +336,9 @@ def run_checks(lessons, edl=None, captions=None, video=None):
                 elif k == "shot_min" and shots:
                     bad = [f"shot {i} {ln:.2f}s" for i, ln in shots if ln < v - 1e-3]
                     ok, detail = not bad, ", ".join(bad[:6]) or f"all shots >= {v:g}s"
+                elif k == "broll_min" and brolls:
+                    bad = [f"shot {i} {ln:.2f}s" for i, ln in brolls if ln < v - 1e-3]
+                    ok, detail = not bad, ", ".join(bad[:6]) or f"all b-roll >= {v:g}s"
                 elif k == "shot_max" and shots:
                     bad = [f"shot {i} {ln:.2f}s" for i, ln in shots if ln > v + 1e-3]
                     ok, detail = not bad, ", ".join(bad[:6]) or f"all shots <= {v:g}s"
