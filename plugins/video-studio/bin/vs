@@ -27,7 +27,7 @@ init_ws() {
 cmd="${1:-help}"
 shift || true
 case "$cmd" in
-  transcribe|pack|propose_cuts|silences|render|captions|filmstrip|qa|export_edl|ingest|scenes|beats|sync|multicam|convert|thumbs|sfx|packs|music|proxy|breakdown|edl|notes|review|ai|translate|ads|watch|gen|higgsfield|task|learn|present|social|lessons|fix|deliver|hyperscale)
+  transcribe|pack|propose_cuts|silences|render|captions|filmstrip|qa|export_edl|ingest|scenes|beats|sync|multicam|convert|thumbs|sfx|packs|music|proxy|breakdown|edl|notes|review|ai|translate|ads|watch|gen|higgsfield|task|learn|present|social|lessons|fix|deliver|hyperscale|timeline)
     exec "$py" "$tools/$cmd.py" "$@" ;;
   cuts) exec "$py" "$tools/propose_cuts.py" "$@" ;;
   fetch) exec "$py" "$tools/assets.py" "$@" ;;
@@ -88,6 +88,8 @@ vs <command>                                         video-studio plugin
   lessons brief|add|learn|check|list|retire --brand <Client>   what feedback taught us, applied and QA-checked
   present <final.mp4> --project P [--task CODE --version v2]   Frame.io-style review page: comments pinned to frames
   present notes <comments.json|csv> -o notes.txt | present link <dir> <url> | present pref [ask|always|never]
+  timeline make --hook H1 <edl> <final.mp4> [tx] --hook H2 ... --project P --version v6   Premiere-style editing window, ONE per ad: a tab per hook, shared body once, project bin; drag a clip onto a shot to swap it
+  timeline apply out/timeline/<v> <changes.json> --project P --suffix v7 (new EDL per hook) | timeline make <edl> --video f.mp4 (no hooks) | timeline link <dir> <url>
   deliver setup <Drive folder link> --name N   one-time: delivery target + its Apps Script (any file size, no local copy)
   deliver plan <project> [--to N]   latest version of every file -> request | deliver upload <project> <res.json> | deliver verify <project> <listing.json>
   social prep <final.mp4> --platforms tiktok,reels,shorts,youtube,linkedin,x --project P   files + captions to approve

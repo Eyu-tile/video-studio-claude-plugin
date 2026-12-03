@@ -83,7 +83,17 @@ same beat. No variant ships with a FAIL.
 ```bash
 vs ads sheet $P/out/ads -o $P/out/ads/review.html --brief $P/work/brief.json
 ```
-One page with every variant, its verdict and open warnings, for the client. Deliver 1080×1920 (or the
+One page with every variant, its verdict and open warnings, for the client. **As soon as an ad's finals are
+rendered, without asking, also build and publish its timeline page: ONE page per ad with a tab per hook** (the body
+the hooks share is detected and shown once; a change there goes into every hook):
+```bash
+vs timeline make --project <P> --version <v> --title "<Product> <Set>" \
+  --hook H1 $P/work/ads/<ad>_h1.edl.json $P/out/<final_H1>.mp4 $P/work/<tx_h1>.json \
+  --hook H2 ... --hook H3 ...
+```
+Publish it with the Artifact tool from `publish.json` (like the review page), `vs timeline link`, and give both
+links together. Revisions made on it come back with `vs timeline apply $P/out/timeline/<v> <changes.json>
+--project <P> --suffix <next v>` (one new EDL per hook). Deliver 1080×1920 (or the
 platform's aspect) named `<client>_<product>_<variant>_<platform>.mp4`, plus `.srt`. Report per variant:
 angle, length, QA verdict, anything not verified. When results come back, write what won (hook type,
 length, pacing) into `style/moves.md` for this client.
