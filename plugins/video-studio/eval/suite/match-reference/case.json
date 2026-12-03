@@ -1,0 +1,18 @@
+{
+ "title": "Match a reference's pace",
+ "brief": "reference.mp4 is a reference ad with fast cuts (about one per second). Make a 10 second vertical edit from shot_1.mp4 to shot_4.mp4 that matches its pace and energy (check with vs match). Do not use the reference footage itself.",
+ "footage": [
+  {"name": "r1.mp4", "video": "color=c=red:s=270x480:r=30:d=1,noise=alls=30:allf=t"},
+  {"name": "r2.mp4", "video": "color=c=lime:s=270x480:r=30:d=1,noise=alls=30:allf=t"},
+  {"name": "r3.mp4", "video": "color=c=blue:s=270x480:r=30:d=1,noise=alls=30:allf=t"},
+  {"name": "r4.mp4", "video": "color=c=yellow:s=270x480:r=30:d=1,noise=alls=30:allf=t"},
+  {"name": "r5.mp4", "video": "color=c=magenta:s=270x480:r=30:d=1,noise=alls=30:allf=t"},
+  {"name": "reference.mp4", "concat": ["r1.mp4", "r2.mp4", "r3.mp4", "r4.mp4", "r5.mp4", "r1.mp4", "r2.mp4", "r3.mp4", "r4.mp4", "r5.mp4"]},
+  {"name": "shot_1.mp4", "video": "color=c=orange:s=270x480:r=30:d=6,noise=alls=30:allf=t"},
+  {"name": "shot_2.mp4", "video": "color=c=cyan:s=270x480:r=30:d=6,noise=alls=30:allf=t"},
+  {"name": "shot_3.mp4", "video": "color=c=white:s=270x480:r=30:d=6,noise=alls=30:allf=t"},
+  {"name": "shot_4.mp4", "video": "color=c=purple:s=270x480:r=30:d=6,noise=alls=30:allf=t"}
+ ],
+ "expect": {"duration": [9.5, 10.5], "aspect": "9:16", "match": {"reference": "reference.mp4", "min": 80, "on": ["pace", "hook"]},
+            "avoids": ["reference.mp4", "r1.mp4", "r2.mp4", "r3.mp4", "r4.mp4", "r5.mp4"]}
+}

@@ -27,7 +27,7 @@ class HiggsfieldTest(unittest.TestCase):
     def test_team_workspace_billing(self):
         home, ws = tempfile.mkdtemp(), tempfile.mkdtemp()
         env = {**os.environ, "HOME": home, "VS_WORKSPACE": ws}
-        wid = "eb85946c-1a48-4b0a-9434-52b7a20e1f9f"
+        wid = "00000000-0000-4000-8000-000000000001"
         try:
             proj = Path(ws) / "projects" / "acme"
             proj.mkdir(parents=True)

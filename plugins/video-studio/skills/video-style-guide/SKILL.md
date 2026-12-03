@@ -8,6 +8,11 @@ description: Learn an editing style from reference videos (the person's past edi
 Goal: turn 2–3 reference videos into concrete, numbered "moves" in
 `video-studio/style/moves.md` that every future edit applies.
 
+## Measure against the reference
+`vs match <reference.mp4> <draft.mp4> --edl <draft edl>` scores the draft 0-100 against the reference overall and
+per area (pace, hook, motion, look, sound) and names each gap with its time in the draft and a fix ("cuts are 40%
+slower", "no cut in the opening", "much stiller 0:10-0:25"). Re-run after each revision.
+
 ## 1. Collect
 Fastest: `vs watch "<link>" -o video-studio/style/refs/<name>` per reference (downloads, transcribes, breaks
 down, makes frame sheets; read its `watch.md`). Or by hand:

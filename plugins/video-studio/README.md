@@ -1,4 +1,4 @@
-# video-studio: agentic video editing for Claude Code
+# Video Studio by Nexa: agentic video editing for Claude Code
 
 Claude becomes your editor and director. It understands footage through transcripts, shot lists
 and beat maps, plans the edit, shows you a cut list for approval, renders deterministically with
@@ -20,12 +20,13 @@ FFmpeg, checks its own work, and iterates on your notes. It handles any common e
 
 ## Install
 ```
-/plugin marketplace add Eyu-tile/video-studio-claude-plugin        (or a local path to this marketplace folder)
-/plugin install video-studio@video-studio-marketplace
+claude plugin marketplace add ./video-studio-3.0.0        (the unzipped release, or your private repository)
+claude plugin install video-studio@video-studio-marketplace
 ```
 Once per machine, ask Claude "set up video editing" (runs `vs setup`). Requirements: FFmpeg built
 with libass (Homebrew and apt builds are), Node 22+, Python 3.10+. A Whisper model downloads on first
-transcription (mlx-whisper on Apple Silicon, faster-whisper elsewhere).
+transcription (mlx-whisper on Apple Silicon, faster-whisper elsewhere). Full guide: `docs/INSTALL.md`
+at the top of the package; optional add-ons: `vs addons` and `docs/ADDONS.md`.
 
 ## Use
 ```
@@ -164,26 +165,26 @@ Playwright). Output lives in `library/<Library>/resources/`.
 Every note is a chance not to make that mistake again. After each revision round, the notes that apply to future
 videos become lessons in the client's library (`library/<Brand>/LESSONS.md`), most with a machine check:
 ```bash
-vs lessons brief --brand TrueClean                      # before planning: the ranked rules for this client
-vs lessons add --brand TrueClean --rule "Music bed at -22 dB or lower" --check music_gain_max=-22 --must
-vs lessons learn --brand TrueClean --notes work/notes.json   # handled notes to classify + feedback that keeps returning
-vs qa out/final.mp4 --edl work/edl.json --brand TrueClean    # a broken MUST lesson fails QA before the client sees it
+vs lessons brief --brand AcmeShoes                      # before planning: the ranked rules for this client
+vs lessons add --brand AcmeShoes --rule "Music bed at -22 dB or lower" --check music_gain_max=-22 --must
+vs lessons learn --brand AcmeShoes --notes work/notes.json   # handled notes to classify + feedback that keeps returning
+vs qa out/final.mp4 --edl work/edl.json --brand AcmeShoes    # a broken MUST lesson fails QA before the client sees it
 ```
 `vs notes add` and `vs task feedback` flag a note that repeats a lesson (`REPEAT:`), so a lesson that didn't hold
 gets tightened. House rules for every client: `--global`. Skill: `/feedback-learning`.
 
 ## Task history: pick up a client task by its code
-Every client task gets a code (e.g. `TC0488`). Its history is kept in `video-studio/history/` (committed with the
+Every client task gets a code (e.g. `AC0101`). Its history is kept in `video-studio/history/` (committed with the
 workspace), so a new session, or another machine, can continue it:
 
-    vs task new TC0488 --project capturecards-tc0488 --client TrueClean --title "Scale & awareness 1"
-    vs task deliver TC0488 --file out/final/ad.mp4 --link <drive link> --note "v2: real people, TC0217 structure"
-    vs task feedback TC0488 "make the hook faster; 0:12 swap the shot"   # client comments, kept word for word
-    vs task resume TC0488     # brief, versions, open feedback, files to read, next step
-    vs task done TC0488 1 --how "hook now 2 cuts"   ·   vs task list --open   ·   vs task restore TC0488
+    vs task new AC0101 --project acme-ac0101 --client AcmeShoes --title "Scale & awareness 1"
+    vs task deliver AC0101 --file out/final/ad.mp4 --link <drive link> --note "v2: real people, AC0042 structure"
+    vs task feedback AC0101 "make the hook faster; 0:12 swap the shot"   # client comments, kept word for word
+    vs task resume AC0101     # brief, versions, open feedback, files to read, next step
+    vs task done AC0101 1 --how "hook now 2 cuts"   ·   vs task list --open   ·   vs task restore AC0101
 
 Each delivery snapshots the edit's inputs (script, shot list, EDLs, builder, project.md) into
-`history/<CODE>/vN/`. At session start the plugin lists open tasks, so "continue TC0488" or "the client replied"
+`history/<CODE>/vN/`. At session start the plugin lists open tasks, so "continue AC0101" or "the client replied"
 starts from the recorded state.
 
 ## API keys: per project, entered in a pop-up

@@ -369,7 +369,7 @@ input.name { background: var(--bg); border: 1px solid var(--line); border-radius
   });
 
   // ---------- storage: the shared list when this viewer can write it, notes on this device otherwise ----------
-  // Fixes carried over from the Hume review pages (2026-11-21), where client comments never reached the editor:
+  // Fixes from real client reviews, where client comments never reached the editor:
   //  - each claude.use() is tried on its own, so one refused capability no longer drops shared comments for everyone;
   //  - a viewer whose writes are refused keeps notes on this device, told plainly they are NOT sent (Copy notes /
   //    Export CSV to send them), and is warned before leaving the page;
