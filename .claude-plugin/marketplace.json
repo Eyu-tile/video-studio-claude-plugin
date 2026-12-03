@@ -1,13 +1,17 @@
 {
   "name": "video-studio-marketplace",
-  "owner": { "name": "Nexa IT Solution" },
-  "metadata": { "description": "Claude Code plugins for agentic video production." },
+  "owner": {
+    "name": "Nexa IT Solution"
+  },
+  "metadata": {
+    "description": "Video Studio by Nexa: agentic video editing for Claude Code."
+  },
   "plugins": [
     {
       "name": "video-studio",
       "source": "./plugins/video-studio",
-      "description": "Agentic video editing for any format: cut lists, renders, captions, QA, free-internet, stock and editor-provided media, music, sound design, multicam, montages, screencasts, colour, audio, exports, motion graphics, NLE handoff.",
-      "version": "2.18.0",
+      "description": "Agentic video editing for Claude Code: plan, cut, render, caption, grade, mix, QA and export any video, with review and timeline pages for fast revisions. Optional add-ons for AI generation, voice, stock media, Drive delivery and social posting.",
+      "version": "3.0.0",
       "category": "productivity"
     }
   ]

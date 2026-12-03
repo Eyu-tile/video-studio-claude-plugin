@@ -8,15 +8,15 @@ mistake before the client sees it again. Every note logged with `vs notes add --
 lessons: a note that repeats one is flagged as a repeat (the lesson failed), and notes that keep coming back across
 projects without a lesson are offered as new lessons by `vs lessons learn`.
 
-  vs lessons brief --brand TrueClean [--kind reels]      the rules to apply before planning (short, ranked)
-  vs lessons add --brand TrueClean --rule "Music at -22 dB or lower under speech" --category music \\
+  vs lessons brief --brand AcmeShoes [--kind reels]      the rules to apply before planning (short, ranked)
+  vs lessons add --brand AcmeShoes --rule "Music at -22 dB or lower under speech" --category music \\
         --check music_gain_max=-22 [--must] [--when reels,ads] [--from work/notes.json:3] [--told]
   vs lessons add --global --rule "..."                    a house rule for every brand (style/lessons.json)
-  vs lessons learn --brand TrueClean [--notes work/notes.json]   notes not yet turned into lessons + repeated feedback
+  vs lessons learn --brand AcmeShoes [--notes work/notes.json]   notes not yet turned into lessons + repeated feedback
   vs lessons none work/notes.json 4 5                     those notes were one-offs (not a lesson)
-  vs lessons check work/edl.json --brand TrueClean [--captions work/c.ass] [--video out/final.mp4]
-  vs lessons list --brand TrueClean [--all]   |   vs lessons retire --brand TrueClean L3 --why "client changed mind"
-  vs lessons edit --brand TrueClean L3 --rule "..." --check music_gain_max=-24   |   vs lessons checks
+  vs lessons check work/edl.json --brand AcmeShoes [--captions work/c.ass] [--video out/final.mp4]
+  vs lessons list --brand AcmeShoes [--all]   |   vs lessons retire --brand AcmeShoes L3 --why "client changed mind"
+  vs lessons edit --brand AcmeShoes L3 --rule "..." --check music_gain_max=-24   |   vs lessons checks
 
 Files: <workspace>/library/<Brand>/lessons.json + LESSONS.md, feedback.jsonl (every note, for spotting repeats);
 house rules: <workspace>/style/lessons.json + LESSONS.md.
@@ -96,7 +96,7 @@ def workspace():
 def brand_dir(brand):
     """library/<Brand>/, matching an existing folder whatever its case."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._&-]{0,60}", brand or ""):
-        die("brand: letters, digits, space, '.', '_', '&' or '-' (the library folder name, e.g. TrueClean)")
+        die("brand: letters, digits, space, '.', '_', '&' or '-' (the library folder name, e.g. AcmeShoes)")
     lib = workspace() / "library"
     if lib.is_dir():
         for d in lib.iterdir():

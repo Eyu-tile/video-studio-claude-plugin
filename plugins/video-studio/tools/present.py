@@ -3,7 +3,7 @@
 timeline with comment pins, and a comment thread (pinned to a frame or a range, replies, resolve). Comments come
 back as `vs notes` lines, so review feedback flows straight into the revision checklist.
 
-  vs present out/final.mp4 --project launch [--task TC0488] [--version v2] [--title "Launch reel"]
+  vs present out/final.mp4 --project launch [--task AC0101] [--version v2] [--title "Launch reel"]
         -> out/review/<version>/: index.html (the page), video.mp4 (browser proxy, <= 14 MB), strip.jpg, poster.jpg,
            local.html (open in any browser; comments stay in that browser, Export CSV sends them), publish.json
            (what Claude passes to the Artifact tool: published on claude.ai, comments are shared and live, and

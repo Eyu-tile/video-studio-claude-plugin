@@ -25,7 +25,6 @@ import html
 import json
 import math
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -163,8 +162,11 @@ def cmd_make(a):
     if not proj.exists():
         die(f"project {a.project} not found")
     variants = parse_variants(a)
-    info0 = probe(str(variants[0]["video"]))
-    vw, vh = (int(x) for x in a.aspect.split(":"))  # the page always shows this frame (default 9:16)
+    try:  # the page always shows this frame (default 9:16)
+        vw, vh = (int(x) for x in a.aspect.split(":"))
+        assert vw > 0 and vh > 0
+    except (ValueError, AssertionError):
+        die(f"--aspect must look like 9:16, not {a.aspect!r}")
     tw = max(24, int(round(TH * vw / vh / 2)) * 2)
     version = a.version or "v1"
     out = Path(a.out) if a.out else proj / "out" / "timeline" / version
