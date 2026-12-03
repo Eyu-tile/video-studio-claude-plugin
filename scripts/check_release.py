@@ -9,7 +9,8 @@
 Checks: the version agrees in plugin.json, marketplace.json and the top CHANGELOG entry; the
 required product files exist; every skill and agent has name + description front matter; the add-on
 manifest points at real skills; no secrets, private keys, caches or oversized files are committed.
-Only files tracked by git are checked, because only those go into a release (scripts/build_release.sh).
+Only files tracked by git under the release paths are checked, because only those go into a release
+(scripts/build_release.sh); workspaces and other folders in the repository are not part of the product.
 """
 import argparse
 import json
@@ -39,9 +40,14 @@ BINARY = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".mp3", ".wav", ".mp4", ".mo
           ".otf", ".woff", ".woff2", ".zip", ".pdf", ".ico"}
 
 
+# What a release contains (scripts/build_release.sh zips exactly these); only they are checked.
+RELEASE = (".claude-plugin/", "plugins/", "docs/", "examples/", "LICENSE", "README.md", "CHANGELOG.md", "SECURITY.md",
+           "SUPPORT.md")
+
+
 def tracked():
     out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"], capture_output=True, text=True, check=True).stdout
-    return [ROOT / p for p in out.split("\0") if p]
+    return [ROOT / p for p in out.split("\0") if p and (p.startswith(RELEASE[:4]) or p in RELEASE[4:])]
 
 
 def front_matter(path):
