@@ -53,7 +53,7 @@ Drop footage into `raw/` and talk to Claude:
 | `video-export` | platform presets, multi-aspect, GIF/WebM/ProRes/MP3, size limits, thumbnails, chapters |
 | `video-style-guide` | learn a style from reference videos |
 | `ai-presenter` | AI talking-head presenter and b-roll through the Higgsfield MCP (or another generator) as tracked jobs, pulled back into the edit |
-| `video-review` | Frame.io-style review page for a finished video: frame-accurate player, filmstrip timeline, comments pinned to frames or ranges, replies, resolve; offered after every finished task; comments come back as `vs notes` (`vs present`) |
+| `video-review` | Frame.io-style review page for a finished video: frame-accurate player, filmstrip timeline, comments pinned to frames or ranges, replies, resolve; offered after every finished task; comments come back as `vs notes` (`vs present`); plus a Premiere-style timeline page (`vs timeline`): every shot and used asset on tracks, a project bin, drag a clip onto a shot to swap it, changes applied back to the EDL |
 | `social-post` | Post a finished video to TikTok, Instagram Reels, YouTube/Shorts, LinkedIn or X through Composio: one checked upload per platform, platform captions, the exact plan approved before anything posts, links logged (`vs social`, `vs setup --social`) |
 | `video-delivery` | Deliver approved videos straight into a client's Google Drive folder at any size, with no local copy: one folder per video, the latest version of every file only, checked at full size in Drive and logged (`vs deliver`, a one-time Apps Script) |
 | `feedback-learning` | Learns from every note: per-brand lessons with machine checks, a brief before each edit, repeated feedback flagged, and `vs qa --brand` failing when a lesson is broken |
