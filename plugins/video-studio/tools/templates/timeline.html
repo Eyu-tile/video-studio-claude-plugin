@@ -97,6 +97,11 @@ textarea{width:100%;min-height:52px;resize:vertical;background:var(--bg);border:
 .trash.over{border-color:var(--del);color:#ffd2d2;background:rgba(239,91,91,.12)}
 .zoom{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
 input[type=range]{accent-color:var(--accent)}
+/* text you can click, music you can drop on, sound cards */
+.it.editable{cursor:text;outline:1px dashed rgba(255,255,255,.25)}
+.it.editable:hover{outline-color:var(--accent)}
+.lane.musiclane.over{outline:2px dashed var(--rep);outline-offset:-2px}
+.thumb.wave{display:grid;place-items:center;font-size:28px;color:var(--note);background:repeating-linear-gradient(90deg,#1d3b2e 0 3px,#163026 3px 6px)}
 /* hooks */
 .tabs{display:flex;gap:4px;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:9px;flex-wrap:wrap}
 .tab{border:0;background:transparent;border-radius:6px;padding:5px 12px;font-size:13px;font-weight:600;color:var(--muted)}
@@ -112,6 +117,7 @@ input[type=range]{accent-color:var(--accent)}
 .chg{display:grid;gap:6px}
 .ch{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--raised);border-radius:7px;padding:6px 8px;font-size:12px}
 .tag{border-radius:4px;padding:1px 6px;font-size:11px;font-weight:600}
+.tag.swap{background:#7a5cff;color:#fff}.tag.text{background:#c9a227;color:#1a1306}.tag.music{background:#3d2f5c;color:#fff}
 .tag.replace{background:var(--rep);color:#fff}.tag.remove{background:var(--del);color:#fff}.tag.trim{background:var(--accent);color:var(--ink)}.tag.note{background:var(--note);color:#0b2416}
 .status{font-size:12px;color:var(--muted)}
 .status.warn{color:#ff9b9b}
@@ -157,6 +163,7 @@ input[type=range]{accent-color:var(--accent)}
           <button class="btn chipf" data-f="all" type="button">All</button>
           <button class="btn chipf" data-f="unused" type="button">Unused</button>
           <button class="btn chipf" data-f="used" type="button">In this edit</button>
+          <button class="btn chipf" data-f="audio" type="button">Sound</button>
         </div>
         <div class="grid" id="bin"></div>
       </div>
@@ -231,9 +238,23 @@ input[type=range]{accent-color:var(--accent)}
   // ---------- changes on a shot: body changes show in every hook ----------
   const first = VS[0].name;
   const rowVariant = (c) => c.variant || first;
-  const onShot = (c, s) => c.scope === "body" ? s.body && c.body === s.body : rowVariant(c) === V.name && c.seg === s.i && !(c.scope === "body");
+  const onShot = (c, s) => {
+    if (c.action === "text" || c.action === "music") return false;
+    if (c.scope === "body") return !!s.body && (c.body === s.body || c.with_body === s.body);
+    return rowVariant(c) === V.name && (c.seg === s.i || (c.action === "swap" && c.with === s.i));
+  };
   const changeFor = (i) => st.changes.filter((c) => onShot(c, V.shots[i]));
-  const visible = (c) => c.scope === "body" || rowVariant(c) === V.name;
+  const visible = (c) => c.scope === "body" || c.scope === "all" || rowVariant(c) === V.name;
+
+  // text shown on the T1 lane reflects pending text edits
+  function textNow(kind, it) {
+    if (kind !== "text") return it.name;
+    const ed = st.changes.filter((c) => c.action === "text" && visible(c) && c.old === it.text).pop();
+    return ed ? ed.text : it.name;
+  }
+  function editText(n) {
+    st.textSel = n; st.sel = null; st.musicCand = null; drawInspector();
+  }
 
   // ---------- timeline ----------
   const lanes = $("lanes"), inner = $("inner");
@@ -265,14 +286,25 @@ input[type=range]{accent-color:var(--accent)}
                    <span class="no">${s.i + 1}</span>${ch.some((c) => c.action === "note") ? '<span class="pin"></span>' : ""}${mk}<span class="lab">${esc(s.name)}</span></div>`;
         }).join("") + "</div>";
       } else {
-        html += `<div class="lane" style="width:${W}px">` + tr.items.map((it) =>
-          `<div class="it ${tr.kind}" style="left:${it.t * pps}px;width:${Math.max(3, it.d * pps - 1)}px" title="${esc(it.name)}">${esc(it.name)}</div>`).join("") + "</div>";
+        html += `<div class="lane${tr.kind === "music" ? " musiclane" : ""}" style="width:${W}px" data-kind="${tr.kind}">` + tr.items.map((it, n) =>
+          `<div class="it ${tr.kind}${tr.kind === "text" ? " editable" : ""}" data-kind="${tr.kind}" data-n="${n}" style="left:${it.t * pps}px;width:${Math.max(3, it.d * pps - 1)}px" title="${esc(it.name)}${tr.kind === "text" ? " (click to edit)" : tr.kind === "music" ? " (drop a sound from the bin here to change the music)" : ""}">${esc(textNow(tr.kind, it))}</div>`).join("") + "</div>";
       }
     }
     html += `<div class="ph-line" id="phl"></div>`;
     inner.style.width = W + "px"; inner.innerHTML = html;
     $("ruler").addEventListener("pointerdown", (e) => { const r = inner.getBoundingClientRect(); seek((e.clientX - r.left) / pps); });
     inner.querySelectorAll(".shot").forEach(bindShot);
+    inner.querySelectorAll('.it[data-kind="text"]').forEach((el) => el.addEventListener("click", () => editText(+el.dataset.n)));
+    inner.querySelectorAll(".musiclane").forEach((el) => {
+      el.addEventListener("dragover", (e) => { e.preventDefault(); el.classList.add("over"); });
+      el.addEventListener("dragleave", () => el.classList.remove("over"));
+      el.addEventListener("drop", (e) => {
+        e.preventDefault(); el.classList.remove("over");
+        const d = e.dataTransfer.getData("text/plain");
+        if (d.startsWith("bin:") && cfg.bin[+d.slice(4)].kind === "audio") { st.musicCand = +d.slice(4); st.sel = null; st.textSel = null; drawInspector(); }
+        else setStatus("Only sound files from the bin can go on the music track.", true);
+      });
+    });
     tick();
   }
   function bindShot(el) {
@@ -284,7 +316,16 @@ input[type=range]{accent-color:var(--accent)}
     el.addEventListener("drop", (e) => {
       e.preventDefault(); el.classList.remove("over");
       const d = e.dataTransfer.getData("text/plain");
-      if (d.startsWith("bin:")) { select(i, false); setCand(+d.slice(4)); }
+      if (d.startsWith("bin:")) {
+        const b = cfg.bin[+d.slice(4)];
+        if (b.kind === "audio") { setStatus("Drop sound on the music track (M1), not on a shot.", true); return; }
+        select(i, false); setCand(+d.slice(4));
+      } else if (d.startsWith("shot:")) {
+        const j = +d.slice(5), a = V.shots[j], b = V.shots[i];
+        if (j === i) return;
+        if (MULTI && !!a.body !== !!b.body) { setStatus("A hook shot and a body shot can't swap: the body is shared by every hook.", true); return; }
+        addChange({ action: "swap", seg: j, with: i, ...(a.body ? { with_body: b.body } : {}), src_name: b.name });
+      }
     });
   }
   const trash = $("trash");
@@ -324,13 +365,38 @@ input[type=range]{accent-color:var(--accent)}
 
   // ---------- inspector ----------
   function select(i, doSeek) {
-    st.sel = i; if (doSeek) { v.pause(); seek(V.shots[i].t + 0.02); }
+    st.sel = i; st.textSel = null; st.musicCand = null; if (doSeek) { v.pause(); seek(V.shots[i].t + 0.02); }
     drawTimeline(); drawInspector();
   }
   function setCand(k) { st.cand = k; drawBin(); drawInspector(); }
   function drawInspector() {
     const box = $("ins");
-    if (st.sel === null) { $("insno").textContent = ""; box.innerHTML = `<div class="ins-empty">Click a shot on V1 to see what's in it, or drag a clip from the bin onto a shot to swap it.</div>`; return; }
+    if (st.textSel != null) {
+      const tr = V.tracks.find((t) => t.kind === "text"), it = tr && tr.items[st.textSel];
+      if (!it) { st.textSel = null; return drawInspector(); }
+      $("insno").textContent = "On-screen text";
+      box.innerHTML = `<dl class="kv"><dt>On screen</dt><dd class="tc">${tc(it.t)} – ${tc(it.t + it.d)}</dd><dt>Now</dt><dd>${esc(textNow("text", it))}</dd></dl>
+        <label class="small" for="tx">New text</label><textarea id="tx">${esc(textNow("text", it))}</textarea>
+        <div class="row" style="margin-top:6px">${MULTI ? `<label class="small"><input type="checkbox" id="txall" checked> every hook that shows this text</label>` : ""}
+        <span class="sp"></span><button class="btn pri" id="txok" type="button">Change text</button><button class="btn" id="txno" type="button">Close</button></div>`;
+      $("txno").onclick = () => { st.textSel = null; drawInspector(); };
+      $("txok").onclick = () => { const v = $("tx").value.trim(); if (v && v !== it.text) addChange({ action: "text", old: it.text, text: v, all: MULTI ? $("txall").checked : true, t: it.t }); st.textSel = null; };
+      return;
+    }
+    if (st.musicCand != null) {
+      const b = cfg.bin[st.musicCand], m = (V.tracks.find((t) => t.kind === "music") || { items: [] }).items[0];
+      $("insno").textContent = "Music";
+      box.innerHTML = `<dl class="kv"><dt>Now</dt><dd>${esc(m ? m.name : "no music")}</dd><dt>New</dt><dd>${esc(b.name)} (${sec(b.d)})</dd></dl>
+        <p class="small">Gain and ducking stay as they are; the track is refit to the edit's length before the final.</p>
+        <div class="row">${MULTI ? `<button class="btn rep" id="muhook" type="button">Use for ${esc(V.name)}</button><button class="btn rep" id="muall" type="button">Use for every hook</button>`
+          : `<button class="btn rep" id="muall" type="button">Use this music</button>`}<button class="btn" id="muno" type="button">Cancel</button></div>`;
+      const go = (all) => { addChange({ action: "music", src: b.ref, src_name: b.name, all, t: 0 }); st.musicCand = null; drawInspector(); };
+      $("muall").onclick = () => go(true);
+      if ($("muhook")) $("muhook").onclick = () => go(false);
+      $("muno").onclick = () => { st.musicCand = null; drawInspector(); };
+      return;
+    }
+    if (st.sel === null) { $("insno").textContent = ""; box.innerHTML = `<div class="ins-empty">Click a shot on V1 to see what's in it. Drag a bin clip onto a shot to replace it, a shot onto another shot to swap them, a sound onto the music track to change the music, or click an on-screen text to edit it.</div>`; return; }
     const s = V.shots[st.sel], sp = cfg.shotSprite, ch = changeFor(s.i), hook = MULTI && !s.body;
     $("insno").innerHTML = `${MULTI ? `<span class="scope ${hook ? "hook" : "body"}">${hook ? esc(V.name) + " hook only" : "Body · every hook"}</span> ` : ""}Shot ${s.i + 1} of ${V.shots.length}`;
     const fw = Math.max(60, Math.min(270, box.clientWidth - 28) / 3 - 3);
@@ -363,16 +429,19 @@ input[type=range]{accent-color:var(--accent)}
   // ---------- bin ----------
   function drawBin() {
     const q = st.q.toLowerCase();
-    const items = cfg.bin.filter((b) => (st.filter === "all" || (st.filter === "used") === b.used) && (!q || (b.name + " " + b.folder).toLowerCase().includes(q)));
+    const keep = (b) => st.filter === "all" || (st.filter === "audio" ? b.kind === "audio" : (st.filter === "used") === b.used);
+    const items = cfg.bin.filter((b) => keep(b) && (!q || (b.name + " " + b.folder).toLowerCase().includes(q)));
     $("bincount").textContent = `${items.length} of ${cfg.bin.length}`;
     $("bin").innerHTML = items.map((b) => `<button class="card${st.cand === b.k ? " sel" : ""}" type="button" draggable="true" data-k="${b.k}" title="${esc(b.name)}">
-        <span class="thumb" data-k="${b.k}"></span><b>${esc(b.name)}</b>
+        <span class="thumb${b.kind === "audio" ? " wave" : ""}" data-k="${b.k}">${b.kind === "audio" ? "♪" : ""}</span><b>${esc(b.name)}</b>
         <i><span>${esc(b.folder)}</span><span class="${b.used ? "used" : ""}">${b.used ? "in edit" : b.kind === "image" ? "img" : sec(b.d)}</span></i></button>`).join("");
     $("bin").querySelectorAll(".card").forEach((el) => {
       const k = +el.dataset.k, th = el.querySelector(".thumb");
-      th.setAttribute("style", frameBg(cfg.binSprite, cfg.bin[k].thumb, 0, th.clientWidth || 92));
+      const isAudio = cfg.bin[k].kind === "audio";
+      if (!isAudio) th.setAttribute("style", frameBg(cfg.binSprite, cfg.bin[k].thumb, 0, th.clientWidth || 92));
       el.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", "bin:" + k); e.dataTransfer.effectAllowed = "copy"; });
-      el.addEventListener("click", () => setCand(st.cand === k ? null : k));
+      el.addEventListener("click", () => isAudio ? (st.musicCand = k, st.sel = null, st.textSel = null, drawInspector()) : setCand(st.cand === k ? null : k));
+      if (isAudio) return;
       el.addEventListener("pointermove", (e) => { const r = el.getBoundingClientRect(), f = Math.min(2, Math.floor((e.clientX - r.left) / r.width * 3)); th.setAttribute("style", frameBg(cfg.binSprite, cfg.bin[k].thumb, f, th.clientWidth || 92)); });
       el.addEventListener("pointerleave", () => th.setAttribute("style", frameBg(cfg.binSprite, cfg.bin[k].thumb, 0, th.clientWidth || 92)));
     });
@@ -386,7 +455,11 @@ input[type=range]{accent-color:var(--accent)}
   const local = { read() { try { return JSON.parse(localStorage.getItem(LKEY) || "[]"); } catch { return []; } }, write(r) { try { localStorage.setItem(LKEY, JSON.stringify(r)); } catch { /* blocked */ } } };
   let store = null, unsub = null;
   const where = (c) => !MULTI ? "" : c.scope === "body" ? "Body · " : `${rowVariant(c)} hook · `;
-  const label = (c) => { const n = `${where(c)}shot ${c.seg + 1}`; return c.action === "replace" ? `${n} → ${c.src_name}${c.in ? ` from ${(+c.in).toFixed(1)} s` : ""}` : c.action === "remove" ? `Remove ${n}` : c.action === "trim" ? `${n} starts at ${(+c.in).toFixed(1)} s` : `${n}: ${c.text}`; };
+  const label = (c) => {
+    if (c.action === "text") return `Text “${c.old}” → “${c.text}”${MULTI ? (c.all ? " (every hook)" : ` (${rowVariant(c)})`) : ""}`;
+    if (c.action === "music") return `Music → ${c.src_name}${MULTI ? (c.all ? " (every hook)" : ` (${rowVariant(c)})`) : ""}`;
+    if (c.action === "swap") return `${where(c)}swap shots ${c.seg + 1} and ${(c.with ?? 0) + 1}`;
+    const n = `${where(c)}shot ${c.seg + 1}`; return c.action === "replace" ? `${n} → ${c.src_name}${c.in ? ` from ${(+c.in).toFixed(1)} s` : ""}` : c.action === "remove" ? `Remove ${n}` : c.action === "trim" ? `${n} starts at ${(+c.in).toFixed(1)} s` : `${n}: ${c.text}`; };
   function setStatus(m, warn) { $("status").textContent = m; $("status").classList.toggle("warn", !!warn); }
   function useLocal(reason) {
     if (unsub) { try { unsub(); } catch { /* closed */ } unsub = null; }
@@ -414,10 +487,20 @@ input[type=range]{accent-color:var(--accent)}
   }
   async function addChange(c) {
     if (!store) return;
-    const s = V.shots[c.seg], body = MULTI ? s.body : s.body;
+    if (c.action === "text" || c.action === "music") {
+      const row = { ...c, variant: V.name, scope: c.all ? "all" : "hook" };
+      const dup = st.changes.find((x) => x.action === c.action && (c.action === "music" || x.old === c.old) && (x.scope === row.scope && (row.scope === "all" || rowVariant(x) === V.name)));
+      try {
+        if (dup) await store.remove(dup.id);
+        await store.add({ ...row, shot_t: c.t || 0, created: Date.now(), version: cfg.version, ...(st.me ? { by: st.me } : {}) });
+        setStatus(st.mode === "db" ? `Saved: ${label(row)}` : `Kept on this device: ${label(row)}`, st.mode !== "db" && !!window.claude?.use);
+      } catch (e) { setStatus("That didn't save. Try again.", true); }
+      return;
+    }
+    const s = V.shots[c.seg], body = s.body;
     const row = { ...c, variant: V.name, ...(body ? { scope: "body", body } : { scope: "hook" }) };
     const same = (x) => onShot(x, s);
-    const dup = st.changes.find((x) => same(x) && x.action === c.action && c.action !== "note");
+    const dup = st.changes.find((x) => same(x) && x.action === c.action && c.action !== "note" && c.action !== "swap");
     try {
       if (dup) await store.remove(dup.id);
       if (c.action === "remove") for (const x of st.changes.filter((x) => same(x) && x.action === "replace")) await store.remove(x.id);

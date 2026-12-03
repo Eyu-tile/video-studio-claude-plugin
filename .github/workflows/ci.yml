@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, product]
   pull_request:
 
 permissions:
@@ -27,8 +27,8 @@ jobs:
 
       - name: Lint
         run: |
-          python -m pyflakes plugins/video-studio/tools/*.py tests/*.py
-          for f in plugins/video-studio/bin/vs plugins/video-studio/tools/setup.sh plugins/video-studio/hooks/*.sh; do bash -n "$f"; done
+          python -m pyflakes plugins/video-studio/tools/*.py tests/*.py scripts/*.py
+          for f in plugins/video-studio/bin/vs plugins/video-studio/tools/setup.sh plugins/video-studio/hooks/*.sh scripts/*.sh; do bash -n "$f"; done
 
       - name: Tests
         run: python -m unittest discover -s tests -v
@@ -52,3 +52,21 @@ jobs:
           a=$(python3 -c "import json;print(json.load(open('plugins/video-studio/.claude-plugin/plugin.json'))['version'])")
           b=$(python3 -c "import json;print([p for p in json.load(open('.claude-plugin/marketplace.json'))['plugins'] if p['name']=='video-studio'][0]['version'])")
           echo "plugin.json $a, marketplace.json $b"; test "$a" = "$b"
+
+  release-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Release gate (versions, required files, docs up to date, no secrets or caches)
+        run: python3 scripts/check_release.py
+      - name: Build the release zip
+        run: scripts/build_release.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-studio-release
+          path: dist/
+          retention-days: 14

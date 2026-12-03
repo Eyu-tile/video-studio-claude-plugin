@@ -58,7 +58,7 @@ def workspace():
 
 def lib_dir(lib):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,60}", lib):
-        die("library name: letters, digits, '.', '_' or '-' (e.g. CaptureCards)")
+        die("library name: letters, digits, '.', '_' or '-' (e.g. AcmeShoes)")
     return workspace() / "library" / lib / "resources"
 
 

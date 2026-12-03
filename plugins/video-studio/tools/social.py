@@ -3,7 +3,7 @@
 where it went. The posting itself goes through Composio (`vs setup --social`: the composio skill, then its CLI or
 MCP), always after the person approves the exact plan: platform, account, caption, privacy.
 
-  vs social prep out/final.mp4 --project launch --platforms tiktok,reels,shorts [--task TC0488] [--version v2]
+  vs social prep out/final.mp4 --project launch --platforms tiktok,reels,shorts [--task AC0101] [--version v2]
         -> out/social/<version>/: one file per platform (H.264/AAC, faststart; re-encoded only when needed),
            cover.jpg, post.json (captions to write, limits, checks) and post_plan.md
   vs social check out/social/v2/post.json     validate captions, hashtags, length, size, aspect; rewrite post_plan.md

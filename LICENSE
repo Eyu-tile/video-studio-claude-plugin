@@ -1,24 +1,85 @@
-MIT License
+VIDEO STUDIO BY NEXA - COMMERCIAL SOFTWARE LICENCE AGREEMENT
+Licence identifier: LicenseRef-Nexa-Commercial
+Copyright (c) 2026 Nexa IT Solution. All rights reserved.
 
-Copyright (c) 2026 Nexa IT Solution
+DRAFT - to be reviewed by legal counsel before the first sale. Items in [square brackets] must be
+completed.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+By installing, copying or using the Software you agree to this Agreement. If you do not agree, do not
+install or use the Software.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. DEFINITIONS
+   "Nexa" means Nexa IT Solution [legal entity name, registered address].
+   "Software" means Video Studio by Nexa: the Claude Code plugin, its command-line tools, skills,
+   agents, templates, documentation and any updates Nexa provides, excluding Third-Party Components.
+   "Licensee" or "you" means the person or organisation that bought a licence under an Order.
+   "Order" means the purchase record (invoice, order confirmation or online checkout) stating the
+   licence type, number of Seats, term and price.
+   "Seat" means one named individual who may use the Software.
+   "Output" means videos, images, audio, edit decision lists, captions, review pages and other material
+   you create with the Software.
+   "Third-Party Components" means the components listed in plugins/video-studio/THIRD_PARTY_NOTICES.md.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. LICENCE GRANT
+   2.1 Subject to this Agreement and payment of the fees in the Order, Nexa grants you a non-exclusive,
+       non-transferable, non-sublicensable licence, for the term in the Order, for the number of Seats
+       in the Order, to install and use the Software for your internal business purposes, including
+       producing Output for your own clients.
+   2.2 You may modify the Software for your own internal use. Modifications remain subject to this
+       Agreement and may not be distributed.
+   2.3 You may make copies of the Software needed for that use (installations, backups, and a private
+       repository or marketplace available only to your licensed Seats).
 
-Third-party components (HyperFrames skills, Apache-2.0; sound effects, Pixabay
-Content License) are listed in plugins/video-studio/THIRD_PARTY_NOTICES.md.
+3. RESTRICTIONS
+   You may not, and may not allow anyone else to:
+   (a) sell, resell, rent, lease, lend, sublicense, publish, distribute or otherwise make the Software,
+       or any modified version, available to anyone other than your licensed Seats;
+   (b) share a Seat between several people, or exceed the number of Seats in the Order;
+   (c) remove or alter any licence, copyright or attribution notice;
+   (d) use the Software, or knowledge gained from its source, to build a product or service that
+       competes with it;
+   (e) use the Software in breach of applicable law or of the terms of any service it connects to.
+
+4. OUTPUT
+   As between you and Nexa, you own the Output. Nexa claims no rights in it. You are responsible for
+   having the rights to the footage, music, voices, likenesses and other material you put into the
+   Software, and for the claims and disclosures in the Output.
+
+5. THIRD-PARTY COMPONENTS AND SERVICES
+   5.1 Third-Party Components are licensed under their own terms, listed in THIRD_PARTY_NOTICES.md,
+       which prevail for those components.
+   5.2 Optional add-ons connect the Software to services you choose (for example AI generation, voice,
+       stock media, cloud storage and social networks) using your own accounts and keys. Those services
+       are provided by their operators under their own terms and charges. Nexa does not provide them and
+       is not responsible for them, their availability or their charges.
+   5.3 Media the Software finds on the free internet is reported with the licence its source states.
+       You must check and follow that licence before publishing.
+
+6. UPDATES AND SUPPORT
+   Updates and support are provided as stated in the Order [e.g. 12 months of updates and email support
+   from the purchase date]. Nexa may change or discontinue features in updates.
+
+7. FEES
+   Fees are as stated in the Order and are non-refundable except as stated in the Order or required by law.
+
+8. TERM AND TERMINATION
+   This Agreement lasts for the term in the Order. Nexa may terminate it if you breach it and do not cure
+   the breach within 30 days of notice. On termination you must stop using the Software and delete all
+   copies. Sections 4, 5, 9, 10 and 11 survive termination. Output you created remains yours.
+
+9. WARRANTY DISCLAIMER
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+   LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT, TO THE
+   EXTENT PERMITTED BY LAW. THE SOFTWARE DIRECTS AN AI AGENT; YOU ARE RESPONSIBLE FOR REVIEWING OUTPUT
+   BEFORE PUBLISHING OR DELIVERING IT.
+
+10. LIMITATION OF LIABILITY
+    TO THE EXTENT PERMITTED BY LAW, NEXA IS NOT LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL OR
+    CONSEQUENTIAL DAMAGES, LOSS OF PROFITS, DATA OR GOODWILL, OR CHARGES INCURRED WITH THIRD-PARTY
+    SERVICES, AND NEXA'S TOTAL LIABILITY IS LIMITED TO THE FEES YOU PAID FOR THE SOFTWARE IN THE 12
+    MONTHS BEFORE THE CLAIM.
+
+11. GENERAL
+    Governing law: [jurisdiction]. Courts: [venue]. This Agreement and the Order are the entire agreement
+    about the Software. If a provision is unenforceable, the rest remains in force. You may not assign
+    this Agreement without Nexa's written consent. Contact: [licensing email address].

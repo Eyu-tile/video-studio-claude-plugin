@@ -1,6 +1,6 @@
 ---
 name: task-history
-description: Client task history by code (e.g. TC0488) - start a task, record each delivered version, log client feedback, and resume exactly where it was left, even in a new session or on another machine. Use when the person names a task code, says "continue", "back to", "the client replied", "client feedback on", "what did we deliver", "revision", or when an ad or edit is delivered to a client.
+description: Client task history by code (e.g. AC0101) - start a task, record each delivered version, log client feedback, and resume exactly where it was left, even in a new session or on another machine. Use when the person names a task code, says "continue", "back to", "the client replied", "client feedback on", "what did we deliver", "revision", or when an ad or edit is delivered to a client.
 ---
 
 # Task history
@@ -11,7 +11,7 @@ snapshots the edit's inputs (script, shot list, EDLs, builder, project.md) into 
 
 ## Starting work
 - New client task: `vs task new <CODE> --project <folder> --client "<Client>" --title "<title>" --brief <file|text>`.
-  Use the client's own code when they have one (TC0488); otherwise make one up and tell the person.
+  Use the client's own code when they have one (AC0101); otherwise make one up and tell the person.
 - The person names a code, or says "continue", "back to it", or "the client replied": run `vs task resume <CODE>`
   **before anything else**. Then read the files it lists (`history/<CODE>.md`, the project's `project.md` and
   `NOTES.md`). Say in two or three lines where things stand (last version, open feedback, next step), then continue.
