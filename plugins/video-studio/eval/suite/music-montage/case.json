@@ -1,0 +1,14 @@
+{
+ "title": "Square montage cut to music",
+ "brief": "Make a 15 second square (1:1) montage of the five clips (clip_a.mp4 to clip_e.mp4) cut to music.wav: every clip used at least once, no shot longer than 4 seconds, the music running to the last frame. No talking.",
+ "footage": [
+  {"name": "clip_a.mp4", "video": "testsrc2=s=540x540:r=30:d=6"},
+  {"name": "clip_b.mp4", "video": "testsrc2=s=540x540:r=30:d=6,hue=h=60"},
+  {"name": "clip_c.mp4", "video": "testsrc2=s=540x540:r=30:d=6,hue=h=140"},
+  {"name": "clip_d.mp4", "video": "testsrc=s=540x540:r=30:d=6,hue=h=90"},
+  {"name": "clip_e.mp4", "video": "testsrc2=s=540x540:r=30:d=6,hue=h=200"},
+  {"name": "music.wav", "audio": "sine=f=220:d=20:r=48000,volume=0.3"}
+ ],
+ "expect": {"duration": [14.5, 15.5], "aspect": "1:1", "shots_min": 5,
+            "uses": ["clip_a.mp4", "clip_b.mp4", "clip_c.mp4", "clip_d.mp4", "clip_e.mp4"], "qa": true}
+}

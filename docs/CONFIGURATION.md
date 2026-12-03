@@ -9,6 +9,10 @@
 | Style files | `video-studio/style/brand.md`, `moves.md`, `notes.md` | yes |
 | Per-client libraries and lessons | `video-studio/library/<Client>/` | yes |
 | Task history | `video-studio/history/<CODE>.json` and `.md` | yes |
+| Generation ledger | `video-studio/library/<Client>/generations.jsonl` (or `video-studio/generations.jsonl`) | yes: what every generation cost and whether it was kept |
+| Project budget | `video-studio/projects/<name>/work/budget.json` | with the project |
+| Clip index | `video-studio/projects/<name>/work/library/index.json` (+ frame sheets) | with the project |
+| Batches | `video-studio/batch/<name>/batch.json`, `briefs/`, `logs/` | yes (logs optional) |
 | Projects | `video-studio/projects/<name>/` (`raw`, `refs`, `work`, `out`, `assets`) | no: footage and renders are git-ignored by the generated `.gitignore` |
 | API keys | `~/.config/video-studio/keys.env` (machine-wide) and `projects/<name>.env` (per project), mode 0600 | never |
 | Toolchain | `~/.cache/video-studio/` (Python venv, models, sound packs, optional tools) | no |

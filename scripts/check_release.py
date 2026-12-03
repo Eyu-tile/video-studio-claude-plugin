@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins" / "video-studio"
 REQUIRED = ["LICENSE", "README.md", "CHANGELOG.md", "SECURITY.md", "SUPPORT.md",
             "docs/INSTALL.md", "docs/QUICKSTART.md", "docs/COMMANDS.md", "docs/ADDONS.md",
-            "docs/CONFIGURATION.md", "docs/TROUBLESHOOTING.md",
+            "docs/CONFIGURATION.md", "docs/TROUBLESHOOTING.md", "docs/EVALUATION.md",
             ".claude-plugin/marketplace.json", "plugins/video-studio/.claude-plugin/plugin.json",
             "plugins/video-studio/addons.json", "plugins/video-studio/THIRD_PARTY_NOTICES.md",
             "plugins/video-studio/bin/vs", "plugins/video-studio/hooks/hooks.json"]

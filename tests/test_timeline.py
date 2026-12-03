@@ -130,6 +130,51 @@ class TimelineTest(unittest.TestCase):
         after = json.loads(out.read_text())["segments"]
         self.assertAlmostEqual(sum(map(seg_len, after)), sum(map(seg_len, before)), places=2)
 
+    def test_swap_text_music_and_preview(self):
+        music = self.proj / "raw" / "bed.wav"
+        ff("-f", "lavfi", "-i", "sine=f=220:d=6", music)
+        e = json.loads(self.edl["h1"].read_text())
+        e["texts"] = [{"text": "Old title", "start": 1.2, "end": 2.0}]
+        e["music"] = {"file": str(self.proj / "raw" / "spare.mp4"), "gain_db": -22, "duck": True}
+        edl = self.proj / "work" / "ad_h1_rich.edl.json"
+        edl.write_text(json.dumps(e))
+        changes = [
+            {"action": "swap", "variant": "H1", "scope": "body", "body": 2, "with_body": 1, "seg": 1, "created": 1},
+            {"action": "text", "variant": "H1", "scope": "all", "old": "Old title", "text": "New title", "created": 2},
+            {"action": "music", "variant": "H1", "scope": "all", "src": "raw/bed.wav", "src_name": "bed", "created": 3}]
+        cj = self.tmp / "rich.json"
+        cj.write_text(json.dumps(changes))
+        out = self.tmp / "rich_out.json"
+        r = self.vs("timeline", "apply", edl, cj, "-o", out, "--project", "ad1")
+        self.assertIn("swapped", r.stdout)
+        got = json.loads(out.read_text())
+        self.assertEqual([Path(s["src"]).stem for s in got["segments"]], ["hook_a", "body_2", "body_1"])
+        self.assertEqual([seg_len(s) for s in got["segments"]], [seg_len(s) for s in e["segments"]])   # lengths kept
+        self.assertEqual(got["texts"][0]["text"], "New title")
+        self.assertEqual((Path(got["music"]["file"]).name, got["music"]["gain_db"]), ("bed.wav", -22))
+        self.assertIn("vs music fit", r.stdout)
+        # the bin lists sound files (no thumbnail) so music can be dropped on M1
+        self.vs("timeline", "make", edl, "--video", self.proj / "out" / "ad_h1.mp4", "--project", "ad1", "--version", "rich")
+        page = (self.proj / "out" / "timeline" / "rich" / "index.html").read_text()
+        cfg = json.loads(re.search(r'<script id="vs-config" type="application/json">(.*?)</script>', page, re.S).group(1))
+        snd = [b for b in cfg["bin"] if b["kind"] == "audio"]
+        self.assertTrue(snd and all(b["thumb"] is None for b in snd))
+        self.assertEqual([t for t in cfg["variants"][0]["tracks"] if t["kind"] == "text"][0]["items"][0]["text"], "Old title")
+        # the page itself: swap, text edit and music drop recorded in a real browser
+        if shutil.which("node") and subprocess.run(["node", "-e", "require('playwright')"], capture_output=True).returncode == 0:
+            chk = subprocess.run(["node", str(Path(__file__).with_name("timeline_page_check.js")),
+                                  str(self.proj / "out" / "timeline" / "rich")], capture_output=True, text=True)
+            self.assertEqual(chk.returncode, 0, chk.stdout + chk.stderr)
+            rec = json.loads(chk.stdout)["changes"]
+            sw = next(c for c in rec if c["action"] == "swap")
+            self.assertEqual((sw["seg"], sw["with"]), (2, 1))
+            self.assertEqual(next(c for c in rec if c["action"] == "text")["old"], "Old title")
+            self.assertEqual(next(c for c in rec if c["action"] == "music")["src_name"], "bed")
+        # quick preview of the changes
+        pv = self.vs("timeline", "preview", self.proj / "out" / "timeline" / "rich", cj, "--project", "ad1")
+        self.assertIn("preview of", pv.stdout)
+        self.assertTrue((self.proj / "out" / "timeline" / "rich" / "preview_edit.mp4").exists())
+
     def test_link_and_bad_input(self):
         self.vs("timeline", "link", self.out, "https://claude.ai/artifact/example")
         self.assertEqual(json.loads((self.out / "publish.json").read_text())["url"], "https://claude.ai/artifact/example")

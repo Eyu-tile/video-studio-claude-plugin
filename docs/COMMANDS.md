@@ -1,6 +1,6 @@
 # Command reference
 
-Every `vs` command in Video Studio 3.0.0, generated from `vs help` by `scripts/gen_docs.py`.
+Every `vs` command in Video Studio 3.1.0, generated from `vs help` by `scripts/gen_docs.py`.
 Run `vs <command> --help` for the full options of a command. Commands marked *add-on* need the
 add-on named after them (see [ADDONS.md](ADDONS.md)); everything else is core and needs no account.
 
@@ -26,6 +26,7 @@ add-on named after them (see [ADDONS.md](ADDONS.md)); everything else is core an
 | `vs transcribe <in> -o work/transcript` | word timestamps [--model large-v3 --lang en --prompt "names"] |
 | `vs pack <transcript.json> -o x.md` | LLM-readable transcript |
 | `vs scenes <in> -o work/scenes` | shot detection + sheet (b-roll, measuring references) |
+| `vs library index\|todo\|describe\|search\|show --project P` | searchable index of every clip: what is on screen, tags, download/prompt text |
 | `vs watch <link\|file> -o work/watch/x` | download + watch any video link (yt-dlp sites, Instagram fallback, Drive, direct): watch.md, frames, transcript |
 | `vs breakdown <ref.mp4> -o work/ref` | how a reference was made: cuts, camera moves, look, beat sync, hits + remake_edl.json |
 | `vs rea decompose <ref.mp4> -o out/ref` | deep forensics (optional, vs setup --rea): live/AI/3D/screen per shot, OCR text *(add-on: local-extras)* |
@@ -45,6 +46,8 @@ add-on named after them (see [ADDONS.md](ADDONS.md)); everything else is core an
 | `vs keys ask <provider> [--project P]` | pop-up to enter an API key (hidden; per project or machine-wide) |
 | `vs keys set\|unset\|check\|list\|exec` | elevenlabs heygen openai gemini (audio), pexels pixabay unsplash freesound jamendo (stock) |
 | `vs credits --project P` | regenerate assets/CREDITS.md |
+| `vs broll suggest <edl> --project P --transcript tx.json [--changes c.json]` | b-roll that shows what is said: best clips per shot, swaps for vs timeline apply |
+| `vs spend budget\|check\|log\|outcome\|recall\|reuse\|report\|import --project P` | generation budget + memory: cost, kept/rejected and why, what worked *(add-on: ai-generation)* |
 
 ## Review, revise & deliver
 
@@ -57,6 +60,9 @@ add-on named after them (see [ADDONS.md](ADDONS.md)); everything else is core an
 | `vs present notes <comments.json\|csv> -o notes.txt \| present link <dir> <url> \| present pref [ask\|always\|never]` |  |
 | `vs timeline make --hook H1 <edl> <final.mp4> [tx] --hook H2 ... --project P --version v6` | Premiere-style editing window, ONE per ad: a tab per hook, shared body once, project bin; drag a clip onto a shot to swap it |
 | `vs timeline apply out/timeline/<v> <changes.json> --project P --suffix v7 (new EDL per hook) \| timeline make <edl> --video f.mp4 (no hooks) \| timeline link <dir> <url>` |  |
+| `vs timeline preview out/timeline/<v> <changes.json> --project P [--hook H2]` | quick low-res render of the page's changes |
+| `vs ad from <h1.edl> <h2.edl>... -o ad.json \| split ad.json \| info \| render ad.json -o out/ads` | one ad, many hooks: shared body + openings |
+| `vs batch plan <briefs.md> --client C --prefix AC \| setup \| run --stage plan\|draft \| status \| continue <b> <CODE> "msg"` | many ads, headless, one board |
 | `vs deliver setup <Drive folder link> --name N` | one-time: delivery target + its Apps Script (any file size, no local copy) *(add-on: drive-delivery)* |
 | `vs deliver plan <project> [--to N]` | latest version of every file -> request \| deliver upload <project> <res.json> \| deliver verify <project> <listing.json> *(add-on: drive-delivery)* |
 | `vs social prep <final.mp4> --platforms tiktok,reels,shorts,youtube,linkedin,x --project P` | files + captions to approve *(add-on: social-posting)* |
@@ -102,6 +108,9 @@ add-on named after them (see [ADDONS.md](ADDONS.md)); everything else is core an
 | Command | What it does |
 |---|---|
 | `vs qa <video> --edl e.json --transcript t.json [--preset reels --max-length 60]` |  |
+| `vs qa visual <edl> --video out/draft.mp4 [--transcript tx --project P --min-broll 3]` | shot sheets + black/frozen/repeat/short/off-topic b-roll checks |
+| `vs match <ref.mp4> <draft.mp4> [--edl e.json]` | how the draft differs from a reference: pace, hook, motion, look, sound (score + fixes) |
+| `vs eval list \| prepare -o evals/run \| score <run> \| compare <old run> <new run>` | evaluation suite: does each release edit better? |
 | `vs convert <in> -o out.gif\|.webm\|.mov\|.mp3\|.wav\|.mp4 [--target-mb 15 --enhance-voice --height 1080]` |  |
 | `vs thumbs <video> -o work/thumbs [--at 12.4 --title "TEXT" --size 1280x720]` |  |
 | `vs export <edl.json> -o out/rough_cut` | CMX3600 .edl + .fcpxml for Premiere/Resolve/FCP |

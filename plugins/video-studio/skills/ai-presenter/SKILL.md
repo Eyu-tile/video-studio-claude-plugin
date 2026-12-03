@@ -8,6 +8,15 @@ description: Generate the footage an edit is missing - an AI talking-head presen
 Claude runs the generations (MCP tools); `vs gen` plans them as jobs, hands over exact inputs, downloads and
 checks the results, and builds the EDL. Then the normal edit continues (`/ugc-ads`, `/video-edit`).
 
+## Budget and generation memory (before every paid generation)
+1. `vs spend reuse "<what you need>" --project <P>`: a clip you already own may do (project library, kept generations).
+2. `vs spend recall "<your prompt>" [--model <model>]`: what worked and what was rejected (and why) for prompts like
+   it, in this brand's earlier projects. Start from a kept prompt; avoid what got rejected.
+3. `vs spend check --project <P> --need <estimated credits>`: exit 1 means over budget, so ask first.
+   Set the budget once: `vs spend budget --project <P> --set <credits>`.
+4. `vs gen done` / `vs gen fail --why "..." --credits N` log every result; `vs spend outcome <name> rejected --why`
+   records a clip rejected later at review. `vs spend report` shows cost and rejection rate per model.
+
 ## 0. Connect the account (once per account)
 The Higgsfield MCP (`https://mcp.higgsfield.ai/mcp`) signs in through the browser; there is no key to paste. The
 plugin ships one connection, `higgsfield`. For several accounts (clients, brands) each gets its own connection

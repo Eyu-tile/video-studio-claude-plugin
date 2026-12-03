@@ -27,7 +27,7 @@ init_ws() {
 cmd="${1:-help}"
 shift || true
 case "$cmd" in
-  transcribe|pack|propose_cuts|silences|render|captions|filmstrip|qa|export_edl|ingest|scenes|beats|sync|multicam|convert|thumbs|sfx|packs|music|proxy|breakdown|edl|notes|review|ai|translate|ads|watch|gen|higgsfield|task|learn|present|social|lessons|fix|deliver|timeline|addons)
+  transcribe|pack|propose_cuts|silences|render|captions|filmstrip|qa|export_edl|ingest|scenes|beats|sync|multicam|convert|thumbs|sfx|packs|music|proxy|breakdown|edl|notes|review|ai|translate|ads|watch|gen|higgsfield|task|learn|present|social|lessons|fix|deliver|timeline|addons|library|broll|ad|match|spend|batch|eval)
     exec "$py" "$tools/$cmd.py" "$@" ;;
   cuts) exec "$py" "$tools/propose_cuts.py" "$@" ;;
   fetch) exec "$py" "$tools/assets.py" "$@" ;;
@@ -76,6 +76,7 @@ vs <command>                                         video-studio plugin
   transcribe <in> -o work/transcript   word timestamps [--model large-v3 --lang en --prompt "names"]
   pack <transcript.json> -o x.md       LLM-readable transcript
   scenes <in> -o work/scenes           shot detection + sheet (b-roll, measuring references)
+  library index|todo|describe|search|show --project P   searchable index of every clip: what is on screen, tags, download/prompt text
   watch <link|file> -o work/watch/x     download + watch any video link (yt-dlp sites, Instagram fallback, Drive, direct): watch.md, frames, transcript
   breakdown <ref.mp4> -o work/ref     how a reference was made: cuts, camera moves, look, beat sync, hits + remake_edl.json
   rea decompose <ref.mp4> -o out/ref   deep forensics (optional, vs setup --rea): live/AI/3D/screen per shot, OCR text
@@ -91,6 +92,8 @@ vs <command>                                         video-studio plugin
   keys ask <provider> [--project P]    pop-up to enter an API key (hidden; per project or machine-wide)
   keys set|unset|check|list|exec       elevenlabs heygen openai gemini (audio), pexels pixabay unsplash freesound jamendo (stock)
   credits --project P     regenerate assets/CREDITS.md
+  broll suggest <edl> --project P --transcript tx.json [--changes c.json]   b-roll that shows what is said: best clips per shot, swaps for vs timeline apply
+  spend budget|check|log|outcome|recall|reuse|report|import --project P   generation budget + memory: cost, kept/rejected and why, what worked
  review, revise & deliver
   fix <project> "<time> <note>" ...   revision step 1: the exact words, pauses, shots and cut commands at each note
   fix <project> --render [--how "..."]  revision step 2: captions, render only what changed, check, before/after
@@ -99,6 +102,9 @@ vs <command>                                         video-studio plugin
   present notes <comments.json|csv> -o notes.txt | present link <dir> <url> | present pref [ask|always|never]
   timeline make --hook H1 <edl> <final.mp4> [tx] --hook H2 ... --project P --version v6   Premiere-style editing window, ONE per ad: a tab per hook, shared body once, project bin; drag a clip onto a shot to swap it
   timeline apply out/timeline/<v> <changes.json> --project P --suffix v7 (new EDL per hook) | timeline make <edl> --video f.mp4 (no hooks) | timeline link <dir> <url>
+  timeline preview out/timeline/<v> <changes.json> --project P [--hook H2]   quick low-res render of the page's changes
+  ad from <h1.edl> <h2.edl>... -o ad.json | split ad.json | info | render ad.json -o out/ads   one ad, many hooks: shared body + openings
+  batch plan <briefs.md> --client C --prefix AC | setup | run --stage plan|draft | status | continue <b> <CODE> "msg"   many ads, headless, one board
   deliver setup <Drive folder link> --name N   one-time: delivery target + its Apps Script (any file size, no local copy)
   deliver plan <project> [--to N]   latest version of every file -> request | deliver upload <project> <res.json> | deliver verify <project> <listing.json>
   social prep <final.mp4> --platforms tiktok,reels,shorts,youtube,linkedin,x --project P   files + captions to approve
@@ -132,6 +138,9 @@ vs <command>                                         video-studio plugin
   earshot critique <video> | timeline <video> | describe <wav> | ...  (optional; vs setup --earshot)
  check & deliver
   qa <video> --edl e.json --transcript t.json [--preset reels --max-length 60]
+  qa visual <edl> --video out/draft.mp4 [--transcript tx --project P --min-broll 3]   shot sheets + black/frozen/repeat/short/off-topic b-roll checks
+  match <ref.mp4> <draft.mp4> [--edl e.json]   how the draft differs from a reference: pace, hook, motion, look, sound (score + fixes)
+  eval list | prepare -o evals/run | score <run> | compare <old run> <new run>   evaluation suite: does each release edit better?
   convert <in> -o out.gif|.webm|.mov|.mp3|.wav|.mp4 [--target-mb 15 --enhance-voice --height 1080]
   thumbs <video> -o work/thumbs [--at 12.4 --title "TEXT" --size 1280x720]
   export <edl.json> -o out/rough_cut   CMX3600 .edl + .fcpxml for Premiere/Resolve/FCP

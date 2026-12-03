@@ -48,6 +48,15 @@ Feedback becomes per-client lessons (`vs lessons`) that are applied before every
 `vs qa`, so the same note never comes back twice. Each client job can carry a code with its full
 history (`vs task resume <CODE>`), so any session can pick up where the last one stopped.
 
+## 5. Going further
+
+- **B-roll that matches the words:** `vs library index`, describe the clips once, then `vs broll suggest`.
+- **Check the picture, not only the sound:** `vs qa visual` after every render.
+- **Hooks as one ad:** `vs ad from` your hook edits; fix the body once, `vs ad render` reuses it for every hook.
+- **Match a reference:** `vs match <reference> <draft> --edl work/edl.json`.
+- **Stay in budget:** `vs spend budget --set`, and `vs spend check` before each paid generation.
+- **Many ads at once:** `vs batch plan <briefs.md>`, `setup`, `run`, `status`.
+
 ## Next
 
 - Every command: [COMMANDS.md](COMMANDS.md)

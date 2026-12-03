@@ -93,7 +93,11 @@ its true length and number (hook shots outlined, the hook marked on the ruler), 
 voice/ambience/foley and M1 music tracks; inspector (3 frames, the words spoken over the shot, source in/out, hook or
 body); project bin (every clip and graphic in the project with hover-scrub thumbnails, search, All / Unused / In this
 edit). Changes: drag a bin clip onto a shot (or click a shot, click a bin clip, **Replace**), drag a shot to the remove
-box (or Delete), move a shot's in-point, or leave a note. Each change has Undo. Changes are stored in the page's
+box (or Delete), move a shot's in-point, or leave a note; drag a shot onto another shot to swap them (each keeps its
+length, so the voice stays in sync); click an on-screen text to rewrite it (this hook or every hook); drop a sound
+from the bin (Sound filter) onto the music track to change the music. Each change has Undo.
+`vs timeline preview $P/out/timeline/<v> <changes.json> --project <P> [--hook H2]` renders a quick low-res look at
+the changes before the real render. Changes are stored in the page's
 `changes` collection (local page: this browser, sent with Copy changes / Export JSON).
 
 Bring them back:

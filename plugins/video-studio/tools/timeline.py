@@ -17,7 +17,11 @@ re-encodes only the shots that changed.
         on-screen length (slows at most to 0.75x, else trims), removes a shot (b-roll under the voice is
         covered by its neighbours and never rippled, so the voice stays in sync; a talking shot ripples and later
         texts/overlays/tracks move up), moves an in-point, lists the notes.
+  vs timeline preview out/timeline/<v> <changes.json> --project P [--hook H2]   quick low-res render of the changes
   vs timeline link <timeline dir> <url>      remember the published link
+
+  Page actions: replace (bin clip onto a shot), swap (shot onto shot; each keeps its length), remove, move
+  in-point, note, text (edit on-screen text, this hook or all), music (bin audio onto the music track).
 """
 import argparse
 import hashlib
@@ -37,6 +41,7 @@ TEMPLATE = Path(__file__).parent / "templates" / "timeline.html"
 CAPABILITIES = {"db": {}, "user": {"scopes": ["profile"]}, "downloads": True}
 MEDIA = {".mp4", ".mov", ".m4v", ".webm", ".mkv"}
 IMAGES = {".jpg", ".jpeg", ".png", ".webp"}
+AUDIO = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"}
 TH = 128          # thumbnail height in the sprites (px)
 FRAMES = 3       # frames per clip (start, middle, end) for hover scrubbing
 
@@ -132,8 +137,8 @@ def build_tracks(edl, dur):
     tracks = []
     ov = [{"t": round(float(o["start"]), 3), "d": round(float(o["end"]) - float(o["start"]), 3), "name": Path(o["file"]).stem}
           for o in edl.get("overlays", [])]
-    tx = [{"t": round(float(x["start"]), 3), "d": round(float(x["end"]) - float(x["start"]), 3), "name": x["text"].replace("\n", " ")}
-          for x in edl.get("texts", [])]
+    tx = [{"t": round(float(x["start"]), 3), "d": round(float(x["end"]) - float(x["start"]), 3), "name": x["text"].replace("\n", " "),
+           "text": x["text"], "idx": i} for i, x in enumerate(edl.get("texts", []))]
     if ov: tracks.append({"id": "V2", "label": "Overlays", "kind": "overlay", "items": ov})
     if tx: tracks.append({"id": "T1", "label": "Text", "kind": "text", "items": tx})
     for tr in edl.get("tracks", []):
@@ -192,6 +197,8 @@ def cmd_make(a):
         words = load_json(v["tx"]).get("words", []) if v["tx"] and v["tx"].exists() else []
         segs = edl.get("segments", [])
         shots, t, hook_end = [], 0.0, None
+        for extra in ([edl["music"]["file"]] if edl.get("music") else []) + [c["file"] for t in edl.get("tracks", []) for c in t.get("clips", [])]:
+            used.add(Path(extra).resolve())
         for i, s in enumerate(segs):
             src = Path(s["src"])
             used.add(src.resolve())
@@ -230,7 +237,7 @@ def cmd_make(a):
     files, seen = [], set()
     for r in roots:
         for f in sorted(r.rglob("*")) if r.exists() else []:
-            if f.suffix.lower() not in MEDIA | IMAGES or not f.is_file():
+            if f.suffix.lower() not in MEDIA | IMAGES | AUDIO or not f.is_file():
                 continue
             if any(x in f.parts for x in ("_frames", "review", "timeline", "delivery")) or f.name.startswith("_"):
                 continue
@@ -247,10 +254,14 @@ def cmd_make(a):
             d = 0.0 if f.suffix.lower() in IMAGES else float(probe(str(f))["duration"] or 0)
         except Exception:
             continue
-        bpng += frames_of(f, 0, d, tmp / f"b{k}", tw)
+        audio = f.suffix.lower() in AUDIO
+        thumb = None
+        if not audio:
+            thumb = len(bpng) // FRAMES
+            bpng += frames_of(f, 0, d, tmp / f"b{k}", tw)
         bin_items.append({"k": len(bin_items), "ref": rel(f, proj, ws), "name": f.stem, "d": round(d, 2),
-                          "kind": "image" if f.suffix.lower() in IMAGES else "video", "folder": f.parent.name,
-                          "used": f.resolve() in used, "thumb": len(bin_items)})
+                          "kind": "audio" if audio else "image" if f.suffix.lower() in IMAGES else "video",
+                          "folder": f.parent.name, "used": f.resolve() in used, "thumb": thumb})
     bin_sprite = sprite(bpng, out / "bin.jpg", tw) if bpng else None
     for p in tmp.glob("*"):
         p.unlink()
@@ -309,8 +320,10 @@ def rows_for(rows, name, n, first):
     """This hook's rows with seg = its own shot index: body rows (shared by every hook) map by position from the end."""
     out = []
     for r in rows:
-        if r.get("scope") == "body" and r.get("body"):
-            out.append({**r, "seg": n - int(r["body"])})
+        if r.get("scope") == "all":
+            out.append(dict(r))
+        elif r.get("scope") == "body" and r.get("body"):
+            out.append({**r, "seg": n - int(r["body"]), **({"with": n - int(r["with_body"])} if r.get("with_body") else {})})
         elif name is None or (r.get("variant") or first) == name:
             out.append(dict(r))
     return out
@@ -341,6 +354,31 @@ def cmd_apply(a):
               Path(a.out), proj, ws)
 
 
+def put_clip(segs, i, src, start, notes):
+    """Put `src` from `start` into shot i, keeping the shot's on-screen length (a short clip slows to 0.75x at most)."""
+    s = segs[i]
+    L = seg_len(s)
+    new = {k: v for k, v in s.items() if k not in ("src", "start", "end", "speed", "note")}
+    new.update({"src": str(Path(src).resolve()), "start": round(start, 3), "note": Path(src).stem})
+    if Path(src).suffix.lower() in IMAGES:
+        new.update({"start": 0, "end": round(L, 3), "fit": s.get("fit", "blur")})
+    else:
+        avail = float(probe(str(src))["duration"] or 0) - start
+        if avail >= L:
+            new["end"] = round(start + L, 3)
+        elif avail / L >= 0.75:
+            new.update({"end": round(start + avail, 3), "speed": round(avail / L, 3)})
+        else:
+            new["end"] = round(start + avail, 3)
+            notes.append(f"shot {i + 1}: {Path(src).name} has only {avail:.2f} s from {start:.2f} s for a {L:.2f} s shot; it runs short")
+        if "mute" not in new:
+            new["mute"] = True
+    if not s.get("mute") and Path(src).suffix.lower() not in IMAGES:
+        notes.append(f"shot {i + 1}: was a talking shot; its voice now comes from {Path(src).name}. If the line must stay, "
+                     "put the old clip's audio on a track (or mute the new clip and keep the VO)")
+    segs[i] = new
+
+
 def apply_one(edl, rows, out_path, proj, ws):
     segs = edl["segments"]
     notes, log = [], []
@@ -356,27 +394,18 @@ def apply_one(edl, rows, out_path, proj, ws):
             if not src.exists():
                 notes.append(f"shot {i + 1}: replacement {r['src']} not found, skipped")
                 continue
-            start = float(r.get("in") or 0)
-            new = {k: v for k, v in s.items() if k not in ("src", "start", "end", "speed", "note")}
-            new.update({"src": str(src.resolve()), "start": round(start, 3), "note": src.stem})
-            if src.suffix.lower() in IMAGES:
-                new.update({"start": 0, "end": round(L, 3), "fit": s.get("fit", "blur")})
-            else:
-                avail = float(probe(str(src))["duration"] or 0) - start
-                if avail >= L:
-                    new["end"] = round(start + L, 3)
-                elif avail / L >= 0.75:
-                    new.update({"end": round(start + avail, 3), "speed": round(avail / L, 3)})
-                else:
-                    new["end"] = round(start + avail, 3)
-                    notes.append(f"shot {i + 1}: {src.name} has only {avail:.2f} s from {start:.2f} s for a {L:.2f} s shot; it runs short")
-                if "mute" not in new:
-                    new["mute"] = True
-            if not s.get("mute") and src.suffix.lower() not in IMAGES:
-                notes.append(f"shot {i + 1}: was a talking shot; its voice now comes from {src.name}. If the line must stay, "
-                             "put the old clip's audio on a track (or mute the new clip and keep the VO)")
-            segs[i] = new
+            put_clip(segs, i, src, float(r.get("in") or 0), notes)
             log.append(f"shot {i + 1}: {Path(s['src']).name} -> {src.name} ({L:.2f} s)")
+        elif act == "swap":
+            j = int(r.get("with", -1))
+            if not 0 <= j < len(segs) or j == i:
+                notes.append(f"shot {i + 1}: swap partner missing, skipped")
+                continue
+            a_src, a_in = Path(segs[i]["src"]), float(segs[i].get("start", 0))
+            b_src, b_in = Path(segs[j]["src"]), float(segs[j].get("start", 0))
+            put_clip(segs, i, b_src, b_in, notes)
+            put_clip(segs, j, a_src, a_in, notes)
+            log.append(f"shots {i + 1} and {j + 1} swapped ({a_src.name} <-> {b_src.name}; each keeps its length)")
         elif act == "trim":
             start = float(r.get("in") or 0)
             src = Path(s["src"])
@@ -389,6 +418,25 @@ def apply_one(edl, rows, out_path, proj, ws):
             log.append(f"shot {i + 1}: in-point -> {start:.2f} s")
         elif act == "note":
             notes.append(f"shot {i + 1} ({Path(s['src']).stem}): {r.get('text', '').strip()}")
+    for r in sorted(rows, key=lambda r: r.get("created", 0)):
+        act = r.get("action")
+        if act == "text":
+            hits = [t for t in edl.get("texts", []) if t.get("text") == r.get("old")]
+            for t in hits:
+                t["text"] = r.get("text", "")
+            if hits:
+                log.append(f"text \"{r.get('old')}\" -> \"{r.get('text')}\" ({len(hits)}x)")
+            else:
+                notes.append(f"text \"{r.get('old')}\" not found in this edit, skipped")
+        elif act == "music":
+            src = resolve(r["src"], proj, ws)
+            if not src.exists():
+                notes.append(f"music {r['src']} not found, skipped")
+                continue
+            old = Path(edl["music"]["file"]).name if edl.get("music") else "none"
+            edl["music"] = {**(edl.get("music") or {"gain_db": -20, "duck": True}), "file": str(src.resolve())}
+            log.append(f"music: {old} -> {src.name} (gain and ducking kept)")
+            notes.append("music changed: refit it to the edit length on downbeats (vs music fit) before the final")
     removals = sorted({int(r["seg"]) for r in rows if r.get("action") == "remove" and 0 <= int(r.get("seg", -1)) < len(segs)}, reverse=True)
     def spare(x, side):
         """source seconds a neighbour can still give before its in-point (side=-1) or after its out-point (side=1)."""
@@ -434,6 +482,27 @@ def apply_one(edl, rows, out_path, proj, ws):
     print(f"next: vs render {out_path} -o <out>/<final>_vN.mp4 ...  (2.17 reuses the earlier render; only the changed shots re-encode)")
 
 
+def cmd_preview(a):
+    """Apply the page's changes to one hook in a scratch EDL and render a quick low-res preview of the result."""
+    ws = present.workspace()
+    proj = ws / "projects" / a.project
+    target = Path(a.dir)
+    variants = load_json(target / "publish.json").get("config", {}).get("variants") or die("rebuild the page (no hooks)")
+    v = next((x for x in variants if x["name"] == a.hook), None) if a.hook else variants[0]
+    if not v:
+        die(f"no hook {a.hook}; hooks: {', '.join(x['name'] for x in variants)}")
+    edl = load_json(resolve(v["edl"], proj, ws))
+    rows = rows_for(load_rows(a.changes), v["name"], len(edl["segments"]), variants[0]["name"])
+    tmp_edl = target / f"preview_{present.slug(v['name'])}.edl.json"
+    apply_one(edl, rows, tmp_edl, proj, ws)
+    out = Path(a.out) if a.out else target / f"preview_{present.slug(v['name'])}.mp4"
+    vs = Path(__file__).resolve().parent.parent / "bin" / "vs"
+    r = subprocess.run([str(vs), "render", str(tmp_edl), "-o", str(out), "--preview", "--since", "none"])
+    if r.returncode != 0:
+        die("preview render failed")
+    print(f"preview of {v['name']} with {len(rows)} change(s) -> {out}")
+
+
 def cmd_link(a):
     d = Path(a.dir)
     pub = d / "publish.json"
@@ -469,11 +538,17 @@ def main():
     ap_.add_argument("-o", "--out", help="new EDL when target is one EDL")
     ap_.add_argument("--suffix", help="with a timeline folder: writes <edl>_<suffix>.edl.json per hook")
     ap_.add_argument("--project", required=True)
+    pv = sub.add_parser("preview")
+    pv.add_argument("dir", help="the timeline folder (out/timeline/<version>)")
+    pv.add_argument("changes")
+    pv.add_argument("--project", required=True)
+    pv.add_argument("--hook", help="which hook to preview (default: the first)")
+    pv.add_argument("-o", "--out")
     li = sub.add_parser("link")
     li.add_argument("dir")
     li.add_argument("url")
     a = ap.parse_args()
-    {"make": cmd_make, "apply": cmd_apply, "link": cmd_link}[a.cmd](a)
+    {"make": cmd_make, "apply": cmd_apply, "link": cmd_link, "preview": cmd_preview}[a.cmd](a)
 
 
 if __name__ == "__main__":

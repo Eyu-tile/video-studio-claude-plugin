@@ -7,6 +7,13 @@ description: Quality-check a rendered video before anyone sees it - sync, cuts i
 
 Run both the automated checks and a visual pass. Never show a draft that FAILs.
 
+## Picture review, shot by shot
+`vs qa visual <edl> --video <render> [--transcript <transcript of the render>] [--project <P>] [--brand <Client>]`
+writes a frame sheet per shot from the render itself (captions and graphics visible), `board.jpg` with every shot,
+and review.md with the questions to answer per shot (does it show what is said, real product, caption over the
+subject, off-brand?). It FAILs on black or frozen picture, the same footage used twice, and b-roll under a MUST
+`broll_min` lesson; it WARNs on short b-roll, repeated b-roll and b-roll whose description does not match its words.
+
 ## Automated
 ```bash
 vs qa out/draft.mp4 --edl work/edl.json --transcript work/transcript.json --preset reels --max-length 60 -o work/qa.json

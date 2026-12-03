@@ -18,8 +18,11 @@ deterministically with FFmpeg, checks its own work, and turns client feedback in
 ## Built for fast, reliable revisions
 
 - **Two approval gates.** Claude shows the cut list before rendering and the draft before finishing.
-- **Self-checking.** `vs qa` catches cuts inside words, sync drift, loudness, safe-zone and caption problems
-  before anyone sees the video.
+- **B-roll that shows what is said.** Every clip is indexed by what is on screen; each b-roll shot is checked
+  against the words spoken over it.
+- **Self-checking.** `vs qa` catches cuts inside words, sync drift, loudness, safe-zone and caption problems,
+  and `vs qa visual` checks the picture shot by shot, before anyone sees the video. `vs match` measures the draft
+  against a reference.
 - **Review page.** A frame-accurate player where clients pin comments to a frame or a range.
 - **Timeline page.** The finished edit laid out like an editing suite: every shot on its track, the whole
   project bin, and drag-and-drop to swap a weak shot. One page per ad, with a tab per hook.
@@ -34,7 +37,9 @@ deterministically with FFmpeg, checks its own work, and turns client feedback in
 |---|---|
 | **33 skills** | editing, captions, audio, colour, music, sound design, multicam, montage, screencast, repurposing, ads, translation, review, delivery and more |
 | **5 agents** | edit planner, footage logger, b-roll researcher, motion designer, QA reviewer |
-| **`vs` toolkit** | 50+ commands for transcription, planning, rendering, QA and export (see [docs/COMMANDS.md](docs/COMMANDS.md)) |
+| **`vs` toolkit** | 70+ commands for transcription, planning, b-roll matching, rendering, visual QA, reference matching and export (see [docs/COMMANDS.md](docs/COMMANDS.md)) |
+| **Production at scale** | one ad file for all hooks, batch runs from one brief document, generation budgets and memory |
+| **Evaluation suite** | `vs eval`: score every release on the same cases and catch regressions (see [docs/EVALUATION.md](docs/EVALUATION.md)) |
 | **Add-ons** | optional connections to your own AI generation, voice, stock, Drive and social accounts (see [docs/ADDONS.md](docs/ADDONS.md)) |
 
 The core toolkit runs on your machine and needs **no outside account**.
@@ -42,7 +47,7 @@ The core toolkit runs on your machine and needs **no outside account**.
 ## Get started
 
 ```bash
-claude plugin marketplace add ./video-studio-3.0.0      # the unzipped release
+claude plugin marketplace add ./video-studio-3.1.0      # the unzipped release
 claude plugin install video-studio@video-studio-marketplace
 ```
 
@@ -59,6 +64,7 @@ Your first edit: [docs/QUICKSTART.md](docs/QUICKSTART.md).
 | [Add-ons](docs/ADDONS.md) | what each add-on needs and how to connect it |
 | [Configuration](docs/CONFIGURATION.md) | folders, keys, environment variables, privacy |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | common problems and fixes |
+| [Evaluation](docs/EVALUATION.md) | score the agent's edits on a fixed suite, release to release |
 | [Changelog](CHANGELOG.md) | what changed in each version |
 
 ## Licence

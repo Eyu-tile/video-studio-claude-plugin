@@ -79,6 +79,19 @@ brief, −14 LUFS / ≤ −1 dBTP, music ducked, one look across shots, complian
 (say you did): watch once fully muted, once on a phone at arm's length; every claim has its visual on the
 same beat. No variant ships with a FAIL.
 
+## Hooks as one ad file
+Hook variants share a body. Keep them in one ad file so a body fix lands in every hook and renders once:
+`vs ad from $P/work/ads/<ad>_h1.edl.json <..._h2> <..._h3> --names H1,H2,H3 -o $P/work/ad.json` (or write ad.json
+directly), edit the body or one hook there, then `vs ad split $P/work/ad.json` and
+`vs ad render $P/work/ad.json -o $P/out/ads -- --preset reels --captions $P/work/ads/{h}.ass`: the first hook
+encodes the body, every later hook reuses it and encodes only its opening.
+
+## Many ads from one brief document
+`vs batch plan <briefs.md> --client <Client> --prefix <AB>` splits the document (one heading per ad) into tasks,
+`vs batch setup` makes the projects and tasks, `vs batch run --stage plan` works every ad up to its first approval
+gate in parallel headless sessions, `vs batch status` is the board, and `vs batch continue <batch> <CODE> "<approval
+or notes>"` carries one ad on (`--stage draft` renders previews, QA, review and timeline pages; nothing is delivered).
+
 ## 6. Review page and delivery
 ```bash
 vs ads sheet $P/out/ads -o $P/out/ads/review.html --brief $P/work/brief.json

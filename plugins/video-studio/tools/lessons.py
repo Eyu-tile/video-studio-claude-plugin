@@ -58,6 +58,7 @@ CHECKS = {
     "sfx_per_min_max": "at most this many sound effects per minute",
     "shot_min": "no shot shorter than this many seconds",
     "shot_max": "no shot longer than this many seconds",
+    "broll_min": "no b-roll shot (a muted segment) shorter than this many seconds",
     "hook_max": "the first shot ends by this many seconds",
     "duration_max": "the video is at most this long (s)",
     "duration_min": "the video is at least this long (s)",
@@ -296,10 +297,11 @@ def run_checks(lessons, edl=None, captions=None, video=None):
     """[(lesson, ok, detail)] for every active lesson that has a check this input can answer."""
     from vs_common import timeline, total_duration
     res = []
-    shots, total, sources, music_gains = [], None, [], []
+    shots, brolls, total, sources, music_gains = [], [], None, [], []
     if edl is not None:
         tl = [g for g in timeline(edl) if not g.get("join")]
         shots = [(i + 1, g["out_end"] - g["out_start"]) for i, g in enumerate(tl)]
+        brolls = [(i + 1, g["out_end"] - g["out_start"]) for i, g in enumerate(tl) if g["seg"].get("mute")]
         total = total_duration(edl)
         sources = [str(s.get("src", "")) for s in edl.get("segments", [])]
         sources += [str(o.get("file", "")) for o in edl.get("overlays", []) or []]
@@ -334,6 +336,9 @@ def run_checks(lessons, edl=None, captions=None, video=None):
                 elif k == "shot_min" and shots:
                     bad = [f"shot {i} {ln:.2f}s" for i, ln in shots if ln < v - 1e-3]
                     ok, detail = not bad, ", ".join(bad[:6]) or f"all shots >= {v:g}s"
+                elif k == "broll_min" and brolls:
+                    bad = [f"shot {i} {ln:.2f}s" for i, ln in brolls if ln < v - 1e-3]
+                    ok, detail = not bad, ", ".join(bad[:6]) or f"all b-roll >= {v:g}s"
                 elif k == "shot_max" and shots:
                     bad = [f"shot {i} {ln:.2f}s" for i, ln in shots if ln > v + 1e-3]
                     ok, detail = not bad, ", ".join(bad[:6]) or f"all shots <= {v:g}s"

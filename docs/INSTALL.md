@@ -19,8 +19,8 @@ the one-time toolchain setup.
 **From the release zip** (what you received after purchase):
 
 ```bash
-unzip video-studio-3.0.0.zip
-claude plugin marketplace add ./video-studio-3.0.0
+unzip video-studio-3.1.0.zip
+claude plugin marketplace add ./video-studio-3.1.0
 claude plugin install video-studio@video-studio-marketplace
 ```
 
@@ -41,7 +41,7 @@ Start Claude Code in any folder and say **"set up video editing"**, or run it yo
 ```bash
 vs setup      # installs what is missing: Whisper venv, numpy, yt-dlp, gdown; checks ffmpeg and Node
 vs doctor     # reports only, changes nothing
-vs version    # video-studio 3.0.0
+vs version    # video-studio 3.1.0
 ```
 
 The `vs` command is on the PATH in every Claude Code session once the plugin is enabled.

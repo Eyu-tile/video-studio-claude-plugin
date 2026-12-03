@@ -12,7 +12,7 @@ and that service's own terms and charges apply. See what is set up on your machi
 
 | Add-on | What it adds | What it needs | Set up |
 |---|---|---|---|
-| **AI generation (Higgsfield)** (`ai-generation`) | AI presenters, talking heads, b-roll, stills and voice generated inside Higgsfield, tracked as jobs and pulled back into the edit. | Your own Higgsfield account, connected in Claude Code (/connect-higgsfield). Generations bill that account. | `/connect-higgsfield in Claude Code, then `vs higgsfield list`` |
+| **AI generation (Higgsfield)** (`ai-generation`) | AI presenters, talking heads, b-roll, stills and voice generated inside Higgsfield, tracked as jobs and pulled back into the edit. Every generation's cost and outcome is remembered (vs spend) so budgets hold and the next prompt starts from what worked. | Your own Higgsfield account, connected in Claude Code (/connect-higgsfield). Generations bill that account. | `/connect-higgsfield in Claude Code, then `vs higgsfield list`` |
 | **AI voice and music** (`ai-voice`) | Voiceover, voice cloning, dubbing for translations, and generated music beds. | An API key for at least one of: ElevenLabs, HeyGen, OpenAI, Google Gemini. | `vs keys ask elevenlabs   (or heygen, openai, gemini)` |
 | **Stock libraries** (`stock-media`) | Search stock video, photos, music and sound effects. Free-internet sources (Internet Archive, Wikimedia, Openverse) work without this add-on. | Free API keys for any of: Pexels, Pixabay, Unsplash, Freesound, Jamendo. | `vs keys ask pexels   (or pixabay, unsplash, freesound, jamendo)` |
 | **Client libraries in the cloud** (`cloud-libraries`) | Learn a client's footage library straight from Google Drive or Dropbox without downloading everything. | A Google Drive API key and/or a Dropbox token. Public links work without them, more slowly. | `vs keys ask gdrive   (or dropbox)` |
@@ -23,7 +23,7 @@ and that service's own terms and charges apply. See what is set up on your machi
 
 ## Skills and commands per add-on
 
-- **ai-generation**: skills `ai-presenter`; commands `vs gen`, `vs higgsfield`
+- **ai-generation**: skills `ai-presenter`; commands `vs gen`, `vs higgsfield`, `vs spend`
 - **ai-voice**: skills `video-translate`, `video-music`; commands `vs translate`, `vs music`
 - **stock-media**: skills `video-assets`; commands `vs fetch`
 - **cloud-libraries**: skills `library-learning`; commands `vs learn`
