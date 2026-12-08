@@ -19,7 +19,7 @@ and that service's own terms and charges apply. See what is set up on your machi
 | **Drive delivery** (`drive-delivery`) | Deliver approved videos into a client's Google Drive folder at any size, with a delivery log. | A Google Drive folder you can edit and a one-time Apps Script set up by `vs deliver setup`. | `vs deliver setup <Drive folder link> --name <client>` |
 | **Social posting** (`social-posting`) | Post finished videos to TikTok, Instagram Reels, YouTube, LinkedIn and X, with captions and a post log. Nothing is posted without approval. | A Composio account with your social accounts connected. | `vs setup --social` |
 | **HyperFrames motion graphics** (`hyperframes`) | HTML-to-video motion graphics, 450 ready-made blocks, and rebuilding any video as an editable project. Third-party (HeyGen, Apache-2.0); its CLI sends usage telemetry unless disabled. | Node 22+ (npx downloads the HyperFrames CLI on first use). | `vs setup, then `npx hyperframes telemetry disable` if you want no telemetry` |
-| **Local extras** (`local-extras`) | Heavier local tools: earshot listening for sound design, rea-video shot forensics, Demucs stem separation, OpenCV scene and subject tools. | Disk space (Demucs is about 2 GB). No account. | `vs setup --earshot | --rea | --stems | --ai` |
+| **Local extras** (`local-extras`) | Heavier local tools: earshot listening for sound design, rea-video shot forensics, Demucs stem separation, OpenCV scene and subject tools. Optional vs-fx caption sidecar (fframes): word captions as a transparent overlay. | Disk space (Demucs is about 2 GB). No account. | `vs setup --earshot | --rea | --stems | --ai; vs-fx: cargo build --release in plugins/video-studio/sidecar/vs-fx (needs Rust and libvpx headers)` |
 
 ## Skills and commands per add-on
 
@@ -30,7 +30,7 @@ and that service's own terms and charges apply. See what is set up on your machi
 - **drive-delivery**: skills `video-delivery`; commands `vs deliver`
 - **social-posting**: skills `social-post`; commands `vs social`
 - **hyperframes**: skills `hyperframes`, `hyperframes-cli`, `hyperframes-registry`, `media-use`, `reverse-any-video`, `style-sampling`
-- **local-extras**: skills `video-sound-design`, `video-breakdown`; commands `vs earshot`, `vs rea`, `vs ai`
+- **local-extras**: skills `video-sound-design`, `video-breakdown`; commands `vs earshot`, `vs rea`, `vs ai`, `vs wordcaps`
 
 Keys are stored outside your projects (`~/.config/video-studio/`, mode 0600) by `vs keys`, never in
 chat or in the repository. `vs addons` reports which provider has a key but never prints a key.

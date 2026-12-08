@@ -36,4 +36,10 @@ Speed changes and transitions are accounted for.
 - Platforms that auto-caption (YouTube, LinkedIn): also deliver the `.srt` so viewers can toggle.
 - Fancier animated captions (per-word bounce, emoji, karaoke fills with motion): build them as a HyperFrames composition (`/hyperframes`, its `references/captions.md`) and place via EDL `overlays`.
 
+Animated word styles (3.2): `--style highlight` (the spoken word on a thick accent outline), `rise` (words fade
+and rise in as they are spoken) and `glow` (a halo on the spoken word), all burned in by libass. `vs wordcaps`
+picks the best engine: with the vs-fx sidecar installed it renders fframes captions as a transparent overlay
+(`--engine fframes --edl-out work/edl.caps.json`), else the libass styles. Cards follow reading rules: up to
+42 characters (CJK counted wider), a number never split from its unit, at least 0.7 s on screen, at most 7 s.
+
 Other languages: `/video-translate` (translated SRT/ASS on the edited timeline, and dubbing).

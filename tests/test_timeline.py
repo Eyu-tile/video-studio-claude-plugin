@@ -175,6 +175,28 @@ class TimelineTest(unittest.TestCase):
         self.assertIn("preview of", pv.stdout)
         self.assertTrue((self.proj / "out" / "timeline" / "rich" / "preview_edit.mp4").exists())
 
+    def test_stills_music_offset_and_same_music(self):
+        card = self.proj / "raw" / "card.png"
+        ff("-f", "lavfi", "-i", "color=c=white:s=180x320", "-frames:v", "1", card)
+        music = self.proj / "raw" / "song.wav"
+        ff("-f", "lavfi", "-i", "sine=f=330:d=8", music)
+        e = json.loads(self.edl["h1"].read_text())
+        e["segments"].append({"src": str(card), "end": 1.0})          # a still: no "start"
+        e["music"] = {"file": str(music), "start": 1.6, "gain_db": -6}  # start = offset into the song
+        edl = self.proj / "work" / "ad_still.edl.json"
+        edl.write_text(json.dumps(e))
+        self.vs("timeline", "make", edl, "--video", self.proj / "out" / "ad_h1.mp4", "--project", "ad1", "--version", "still")
+        page = (self.proj / "out" / "timeline" / "still" / "index.html").read_text()
+        cfg = json.loads(re.search(r'<script id="vs-config" type="application/json">(.*?)</script>', page, re.S).group(1))
+        m1 = [t for t in cfg["variants"][0]["tracks"] if t["kind"] == "music"][0]["items"][0]
+        self.assertEqual(m1["t"], 0)
+        self.assertIn("song", {b["name"] for b in cfg["bin"]})
+        cj = self.tmp / "same_music.json"
+        cj.write_text(json.dumps([{"action": "music", "src": "raw/song.wav", "src_name": "song", "created": 1}]))
+        r = self.vs("timeline", "apply", edl, cj, "-o", self.tmp / "same_music_out.json", "--project", "ad1")
+        self.assertIn("already the music", r.stdout)
+        self.assertNotIn("vs music fit", r.stdout)
+
     def test_link_and_bad_input(self):
         self.vs("timeline", "link", self.out, "https://claude.ai/artifact/example")
         self.assertEqual(json.loads((self.out / "publish.json").read_text())["url"], "https://claude.ai/artifact/example")

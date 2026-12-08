@@ -42,3 +42,6 @@ vs multicam --sync $P/work/sync.json \
 ## 4. Deliver
 Full episode `--preset youtube` (or `podcast` −16 LUFS), audio-only via `vs convert out/final.mp4 -o out/ep.mp3`,
 clips via `/video-repurpose` (vertical crops: `focus` per speaker).
+
+Vertical clips from a wide podcast shot: `vs reframe` (see video-edit, "Power tools") frames the active speaker and
+splits the screen during crosstalk.

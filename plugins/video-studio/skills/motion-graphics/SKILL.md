@@ -24,7 +24,12 @@ number or claim worth seeing (stat pop/chart), a section change, the end CTA. Ch
 3. Build per `/hyperframes` (read it first: its contract and registry come before hand-writing).
    Brand colours, fonts and logo from `video-studio/style/brand.md`. Keep inside title-safe.
 4. `npx hyperframes check --json` → fix; `npx hyperframes snapshot` → look at it.
-5. Render with alpha: `npx hyperframes render --format mov` (or `--format webm`); both carry transparency (not with `--resolution 4k`).
+5. Render with alpha: `vs hf render --format mov` (or `--format webm`); both carry transparency (not with `--resolution 4k`).
+   `vs hf render` takes the same arguments as `npx hyperframes render` but sizes Chrome workers to this machine
+   (HyperFrames falls back to one worker on 8 GB or less), adds `--gpu` when hardware encoding works, and retries
+   with fewer workers instead of failing. Licence note: GSAP (used by many HyperFrames blocks) is free for videos
+   you make, client work included; a template or tool that others pay to use needs a GSAP Business licence, so
+   write those with CSS / Web Animations instead.
 6. Add to `work/edl.json`:
    ```json
    "overlays": [{"file": "video-studio/projects/<name>/work/gfx/lower-third/out.mov", "start": 2.1, "end": 5.1}]
