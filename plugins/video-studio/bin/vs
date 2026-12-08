@@ -27,7 +27,7 @@ init_ws() {
 cmd="${1:-help}"
 shift || true
 case "$cmd" in
-  transcribe|pack|propose_cuts|silences|render|captions|filmstrip|qa|export_edl|ingest|scenes|beats|sync|multicam|convert|thumbs|sfx|packs|music|proxy|breakdown|edl|notes|review|ai|translate|ads|watch|gen|higgsfield|task|learn|present|social|lessons|fix|deliver|timeline|addons|library|broll|ad|match|spend|batch|eval)
+  transcribe|pack|propose_cuts|silences|render|captions|filmstrip|qa|export_edl|ingest|scenes|beats|sync|multicam|convert|thumbs|sfx|packs|music|proxy|breakdown|edl|notes|review|ai|translate|ads|watch|gen|higgsfield|task|learn|present|social|lessons|fix|deliver|timeline|addons|library|broll|ad|match|spend|batch|eval|encoders|retakes|reframe|offer|follow|wordcaps|hf)
     exec "$py" "$tools/$cmd.py" "$@" ;;
   cuts) exec "$py" "$tools/propose_cuts.py" "$@" ;;
   fetch) exec "$py" "$tools/assets.py" "$@" ;;
@@ -81,6 +81,7 @@ vs <command>                                         video-studio plugin
   breakdown <ref.mp4> -o work/ref     how a reference was made: cuts, camera moves, look, beat sync, hits + remake_edl.json
   rea decompose <ref.mp4> -o out/ref   deep forensics (optional, vs setup --rea): live/AI/3D/screen per shot, OCR text
   silences <in> -o work/sil.json [--edl work/edl.json]
+  retakes <transcript.json> [--apply work/edl.json -o work/edl.retakes.json]   repeated lines + false starts: keep the last complete take; numbers/negations/names that differ are held back
   filmstrip <video> -o x.png --every 5 | --at 1,2 | --cuts edl.json
   beats detect <music> -o work/beats.json
   sync <ref> <other>... -o work/sync.json   align cameras/recorders by audio
@@ -111,11 +112,18 @@ vs <command>                                         video-studio plugin
   social check <post.json> | social log <post.json> <platform> --url U | social pref [ask|never]   (posts via Composio)
  build the edit
   cuts <transcript.json> -o work/edl.json [--max-pause 0.45]
+  reframe <edl> --aspect 9:16 -o work/edl.v.json [--hold 1.2 --no-split]   podcasts/interviews: frame whoever speaks, split-screen when two talk
   beats snap <edl> --beats work/beats.json -o work/edl.beat.json [--every 2]
   multicam --sync s.json --angle V=MIC ... [--wide V] --mix A --end T -o work/edl.json
-  captions <transcript.json> <edl.json> -o work/captions --style bold-pop|clean|minimal|karaoke --aspect 9:16
+  captions <transcript.json> <edl.json> -o work/captions --style bold-pop|clean|minimal|karaoke|highlight|rise|glow --aspect 9:16
+  wordcaps <transcript> <edl> -o work/wc --style highlight [--engine auto|ass|fframes --edl-out e.json] | --status   animated word captions
   render <edl.json> -o out/draft.mp4 [--preview --preset reels --captions c.ass --range 10-20]
-  edl show|at|lint|trim|split|cut|delete|move|insert|set|undo|redo|history|diff <edl>   small edits with version history
+  encoders [--refresh]    hardware encoders that work here; vs render --hw auto|on|off (auto for --preview), software fallback
+  edl show|at|lint|trim|split|cut|delete|move|insert|set|undo|redo|history|diff|ids|merge <edl>   small edits with version history
+  edl merge <edl> --base v3 --person their.json   three-way merge of the person's and the agent's edits (person wins conflicts)
+  follow <edl> --seg 3 --box x,y,w,h --at 12.4 --punch | --overlay 0 -o e.json   track an object: crop follows it, or pin an overlay to it
+  offer check work/offer.json | apply work/offer.json <edl> -o e.json   price drops, codes, countdowns, end cards: every number computed
+  hf render [hyperframes render args] | hf workers   HyperFrames renders with the right number of Chrome workers, retried on failure
   review <edl> [--preset reels --captions c.ass --transcript t.json]   lint + preview render + QA + images -> work/review/rNN/review.md
   notes add work/notes.json --edl work/edl.json notes.txt | list | done <id> --how "..."   timestamped feedback as a checklist
   translate export <transcript> <edl> -o work/tr/es.json --lang es | check | subs | dub --clips dir   subtitles + dubbing
@@ -137,13 +145,14 @@ vs <command>                                         video-studio plugin
   sfx library | sfx analyse <files|dirs> | sfx bank --from earshot   what's available / onset-hit-crest-level / earshot bank
   earshot critique <video> | timeline <video> | describe <wav> | ...  (optional; vs setup --earshot)
  check & deliver
-  qa <video> --edl e.json --transcript t.json [--preset reels --max-length 60]
+  qa <video> --edl e.json --transcript t.json [--preset reels --max-length 60 --strict --fix-loudness e.json]
+  qa watch <video>        frame-by-frame faults: stray frames, single black frames, white flashes, flicker (in vs qa too)
   qa visual <edl> --video out/draft.mp4 [--transcript tx --project P --min-broll 3]   shot sheets + black/frozen/repeat/short/off-topic b-roll checks
-  match <ref.mp4> <draft.mp4> [--edl e.json]   how the draft differs from a reference: pace, hook, motion, look, sound (score + fixes)
+  match <ref.mp4> <draft.mp4> [--edl e.json --lut work/look.cube]   how the draft differs from a reference: pace, hook, motion, look, sound (score + fixes)
   eval list | prepare -o evals/run | score <run> | compare <old run> <new run>   evaluation suite: does each release edit better?
   convert <in> -o out.gif|.webm|.mov|.mp3|.wav|.mp4 [--target-mb 15 --enhance-voice --height 1080]
   thumbs <video> -o work/thumbs [--at 12.4 --title "TEXT" --size 1280x720]
-  export <edl.json> -o out/rough_cut   CMX3600 .edl + .fcpxml for Premiere/Resolve/FCP
+  export <edl.json> -o out/rough_cut [--formats edl,fcpxml,xml,otio,capcut]   Premiere/Resolve/FCP/OTIO/CapCut
   yt-dlp <args>           downloader from the plugin venv
 HELP
     ;;

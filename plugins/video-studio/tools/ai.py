@@ -8,7 +8,7 @@ method it used.
 
   vs ai track work/edl.json --aspect 9:16              follow the subject: writes kf x (and y) per shot
   vs ai track raw/a.mp4 -o work/a.track.json           just the track (source seconds, centre x/y 0..1)
-  vs ai match ref.png raw/b.mp4 -o assets/luts/b2ref.cube [--at 3.2 --strength 0.8]
+  vs ai match ref.png raw/b.mp4 -o assets/luts/b2ref.cube [--at 3.2 --strength 0.8 --frames 8]
                                                        fit a LUT that makes b look like the reference frame
   vs ai stems raw/a.mp4 -o work/stems                  vocals.wav + music.wav (Demucs | centre/side split)
   vs ai cutout photo.jpg -o work/cut.png               remove the background (rembg | flat-colour key)
@@ -260,30 +260,47 @@ def quantile_curves(src, ref, n=64):
     return lambda x: np.stack([np.interp(x[:, c], *curves[c]) for c in range(3)], 1)
 
 
-def cmd_match(args):
+def grab_frames(path, n, at=None):
+    """n frames spread over a video (5 % in from each end), or one at `at` / of an image, stacked as pixels."""
     np = need_numpy()
-    need("ffmpeg")
-    ref = grab_frame(args.reference, args.ref_at)
-    src = grab_frame(args.target, args.at)
+    if n <= 1 or is_image(path):
+        return grab_frame(path, at)
+    d = probe(path)["duration"]
+    ts = [d * (0.05 + 0.9 * i / (n - 1)) for i in range(n)]
+    return np.concatenate([grab_frame(path, t).reshape(-1, 3) for t in ts]).reshape(-1, 1, 3)
+
+
+def fit_lut(reference, target, out, frames=1, ref_at=None, at=None, strength=1.0, size=33):
+    """Write a .cube LUT that makes `target` look like `reference`. Returns (distance before, after)."""
+    np = need_numpy()
+    ref = grab_frames(reference, frames, ref_at)
+    src = grab_frames(target, frames, at)
     f1 = mkl(src, ref)
     mid = np.clip(f1(src.reshape(-1, 3)), 0, 1)
     f2 = quantile_curves(mid, ref.reshape(-1, 3))
-    method("mkl + per-channel histogram (native)")
-    N = args.size
+    N = size
     g = np.linspace(0, 1, N)
     b, gg, r = np.meshgrid(g, g, g, indexing="ij")  # .cube order: red changes fastest
     lattice = np.stack([r.ravel(), gg.ravel(), b.ravel()], 1)
-    out = np.clip(f2(np.clip(f1(lattice), 0, 1)), 0, 1)
-    out = lattice + (out - lattice) * args.strength
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    with open(args.out, "w") as fh:
-        fh.write(f'TITLE "match {Path(args.target).name} to {Path(args.reference).name}"\nLUT_3D_SIZE {N}\n')
-        fh.writelines(f"{x:.6f} {y:.6f} {z:.6f}\n" for x, y, z in out)
-    before = np.abs(src.mean((0, 1)) - ref.mean((0, 1))).sum()
-    after_px = np.clip(f2(np.clip(f1(src.reshape(-1, 3)), 0, 1)), 0, 1)
-    after_px = src.reshape(-1, 3) + (after_px - src.reshape(-1, 3)) * args.strength
-    after = np.abs(after_px.mean(0) - ref.mean((0, 1))).sum()
-    print(f"wrote {args.out} ({N}^3); mean colour distance {before:.3f} -> {after:.3f}. "
+    res = np.clip(f2(np.clip(f1(lattice), 0, 1)), 0, 1)
+    res = lattice + (res - lattice) * strength
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "w") as fh:
+        fh.write(f'TITLE "match {Path(target).name} to {Path(reference).name}"\nLUT_3D_SIZE {N}\n')
+        fh.writelines(f"{x:.6f} {y:.6f} {z:.6f}\n" for x, y, z in res)
+    before = float(np.abs(src.reshape(-1, 3).mean(0) - ref.reshape(-1, 3).mean(0)).sum())
+    px = np.clip(f2(np.clip(f1(src.reshape(-1, 3)), 0, 1)), 0, 1)
+    px = src.reshape(-1, 3) + (px - src.reshape(-1, 3)) * strength
+    after = float(np.abs(px.mean(0) - ref.reshape(-1, 3).mean(0)).sum())
+    return before, after
+
+
+def cmd_match(args):
+    need("ffmpeg")
+    method(f"mkl + per-channel histogram (native), {args.frames} frame(s)")
+    before, after = fit_lut(args.reference, args.target, args.out, args.frames, args.ref_at, args.at,
+                            args.strength, args.size)
+    print(f"wrote {args.out} ({args.size}^3); mean colour distance {before:.3f} -> {after:.3f}. "
           f'Use it: "lut": "{args.out}" on the shot (or EDL-wide)')
 
 
@@ -466,6 +483,8 @@ def main():
     m.add_argument("--ref-at", type=float)
     m.add_argument("--strength", type=float, default=1.0)
     m.add_argument("--size", type=int, default=33)
+    m.add_argument("--frames", type=int, default=1,
+                   help="fit on this many frames spread over each video (8 = the whole look, not one moment)")
     for name in ("stems", "cutout", "upscale", "interpolate"):
         s = sub.add_parser(name)
         s.add_argument("input")

@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "video-studio",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Video Studio by Nexa: an agentic video-editing toolkit for Claude Code. Plan, cut, render, caption, grade, mix, QA and export any video from raw footage, with review and timeline pages for fast client revisions, per-client lessons and task history. Optional add-ons connect your own AI generation, voice, stock, Drive and social accounts.",
   "author": {
     "name": "Nexa IT Solution"

@@ -28,6 +28,11 @@ deterministically with FFmpeg, checks its own work, and turns client feedback in
   project bin, and drag-and-drop to swap a weak shot. One page per ad, with a tab per hook.
 - **Revisions that only redo what changed.** Notes map to the exact shots and words; re-renders reuse
   everything else.
+- **Fast where it counts.** Drafts use your GPU's hardware encoder when it works; motion graphics render with as
+  many browser workers as the machine can hold; revisions re-encode only what changed.
+- **Cleaner talking heads and vertical podcasts.** Retakes and false starts found and cut (never when the takes say
+  different numbers or names); wide interviews reframed to whoever is speaking, split-screen when two talk.
+- **Hand off anywhere.** Premiere, Resolve and Final Cut timelines, OpenTimelineIO, and CapCut drafts.
 - **Memory per client.** Feedback becomes lessons checked on every future edit; each job keeps its full
   history so any session can resume it.
 

@@ -57,3 +57,7 @@ footage, music or script in a deliverable.
 
 ## 4. Apply
 `/video-edit` reads `moves.md` before planning. When feedback contradicts a move, update the move.
+
+Colour too: `vs match <reference> out/draft.mp4 --edl work/edl.json --lut work/look.cube` fits a LUT on 8 frames of
+each (MKL colour transfer + per-channel curves) that gives the draft the reference's colour; put `"lut"` at the top of
+the EDL, re-render, re-run `vs match` (the look score should rise). `vs ai match --frames 8` does the same per clip.

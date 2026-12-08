@@ -52,3 +52,12 @@ timestamped fixes to the report.
 
 ## Report
 Tell the person: PASS/WARN summary, what you fixed, anything you couldn't verify.
+
+## Frame faults, broken files and loudness in one step (3.2)
+- `vs qa` now also watches every frame (`vs qa watch <video>` on its own): a stray frame unlike both neighbours or
+  a single black frame FAILs (a bad splice or a leftover frame); white flashes and flicker WARN.
+- `--strict` decodes every frame with errors fatal and seeks to 5 points: run it on finals made from chunks or
+  revisions, before delivery.
+- Loudness off target? `vs qa out/draft.mp4 --fix-loudness work/edl.json` writes the one master gain that reaches
+  the target (capped so the true peak stays under -1 dBTP) into the EDL. Re-render once; do not loop.
+- `vs qa visual` review.md lists the frame times of every sheet as text: read those, not the small labels.
