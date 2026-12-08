@@ -34,7 +34,7 @@ EDL reference: skills/video-edit/references/edl.md. Summary:
   "tracks": [{"name": "ambience", "gain_db": -24, "gain": [[0, -30], [4, -18]], "duck": false,
               "clips": [{"file", "at", "in", "dur", "gain_db", "fade_in", "fade_out", "loop"}]}],
   "audio_track": {"src", "start", "gain_db", "follow", "offset"},
-  "audio": {"enhance": true, "gain": [[t, dB], ...]}
+  "audio": {"enhance": true, "gain": [[t, dB], ...], "master_db": 2.5}
 }
 
 Usage:
@@ -66,6 +66,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import encoders  # noqa: E402
 import splice  # noqa: E402
 from vs_common import (ASPECTS, GRADES, PRESETS, VOICE_ENHANCE, die, sfx_chain, fmt_ts, has_filter,  # noqa: E402
                        is_image, kf_expr, load_json, need, probe, ramp_points, ramp_setpts, run, safe_zone, save_json,
@@ -136,7 +137,9 @@ def write_texts_ass(texts, path, W, H, font, safe=None):
             elif align in (7, 8, 9):
                 mv = max(mv, safe["top"] + 0.02)
             ml, mr = max(ml, int(W * (safe["left"] + 0.02))), max(mr, int(W * (safe["right"] + 0.02)))
-        styles.append(f"Style: T{i},{t.get('font', font)},{size},{col},{col},{ass_color('#000000')},{back},"
+        # BorderStyle 3 (opaque box): libass fills the box with OutlineColour, not BackColour
+        edge = ass_color(box) if box else ass_color("#000000")
+        styles.append(f"Style: T{i},{t.get('font', font)},{size},{col},{col},{edge},{back},"
                       f"{-1 if t.get('bold', True) else 0},0,0,0,100,100,0,0,{border},{outline},0,{align},{ml},{mr},{int(H * mv)},1")
         anim = t.get("anim", "fade")
         tag = {"pop": r"{\fad(60,120)\fscx70\fscy70\t(0,160,\fscx100\fscy100)}", "fade": r"{\fad(150,150)}",
@@ -203,6 +206,7 @@ class Ctx:
         self.use_proxy = bool(args.proxy or args.preview)
         self.trf = {}
         self.t_in = {}       # shot index -> in-point time on its decoded branch (set where the branch is cut)
+        self.hw, self.sw_enc = None, None   # hardware encoder in use, and the software args to fall back to
         self.only = None     # "video": picture only (a revision window); "audio": sound only (no frame decoded)
 
     def video_src(self, src):
@@ -265,7 +269,23 @@ def shot_video(ctx, gr, vlab, k, g):
         kf["zoom"] = [[0, z0, "linear"], [g["len"], float(z1), "linear"]]
     fit = seg.get("fit", edl.get("fit", "cover"))
     animated = "zoom" in kf
-    if fit in ("contain", "blur") and not animated and z0 == 1.0:
+    split = seg.get("split")
+    if split:
+        # split-screen: 2-4 panels stacked top to bottom, each a cover crop of the same shot around its own point
+        # (e.g. two speakers' faces, from `vs reframe`)
+        n = max(2, min(4, len(split)))
+        hp = (H // n) // 2 * 2
+        hs = [hp] * (n - 1) + [H - hp * (n - 1)]
+        parts = [f"split={n}" + "".join(f"[sp{k}_{i}]" for i in range(n))]
+        for i, (pt, ph) in enumerate(zip(split[:n], hs)):
+            px, py = (list(pt) + [0.5, 0.4])[:2]
+            zw, zh = int(W * z0) // 2 * 2, int(ph * z0) // 2 * 2
+            sc = f"max({zw}/iw\\,{zh}/ih)"
+            parts.append(f"[sp{k}_{i}]crop=w='min(iw\\,{W}/{sc})':h='min(ih\\,{ph}/{sc})':x='(iw-ow)*({px})'"
+                         f":y='(ih-oh)*({py})',scale={W}:{ph},setsar=1[sq{k}_{i}]")
+        parts.append("".join(f"[sq{k}_{i}]" for i in range(n)) + f"vstack=inputs={n}")
+        body = ";".join(parts)
+    elif fit in ("contain", "blur") and not animated and z0 == 1.0:
         fg = f"scale={W}:{H}:force_original_aspect_ratio=decrease,setsar=1"
         if fit == "blur":
             bg = (f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
@@ -747,25 +767,65 @@ def finish_audio(ctx, gr, alab, total):
         for _, tr in ducked:
             if isinstance(tr.get("duck"), dict):
                 dc.update(tr["duck"])
-        gr.f(f"[{alab}]asplit=2[fgo][sc]")
-        gr.f(f"[{dk}][sc]sidechaincompress=threshold={dc['threshold']}:ratio={dc['ratio']}"
-             f":attack={dc['attack']}:release={dc['release']}[dkd]")
-        alab = "fgo"
+        env = word_duck_envelope(ctx, dc, total) if dc.get("mode") == "words" else None
+        if env is not None:
+            # transcript-driven ducking: the beds dip exactly while words are spoken (no pumping on breaths or sfx)
+            chain = ",".join(f"volume='{kf_expr(seg, default_ease='linear')}':eval=frame:enable='between(t,{a:.3f},{b:.3f})'"
+                             for a, b, seg in env) or "anull"
+            gr.f(f"[{dk}]{chain}[dkd]")
+        else:
+            gr.f(f"[{alab}]asplit=2[fgo][sc]")
+            gr.f(f"[{dk}][sc]sidechaincompress=threshold={dc['threshold']}:ratio={dc['ratio']}"
+                 f":attack={dc['attack']}:release={dc['release']}[dkd]")
+            alab = "fgo"
         plain.insert(0, ("dkd", None))
     if plain:
         gr.f(f"[{alab}]" + "".join(f"[{lab}]" for lab, _ in plain) +
              f"amix=inputs={1 + len(plain)}:duration=first:normalize=0[am]")
         alab = "am"
+    if aud.get("master_db"):   # one master gain, e.g. written by `vs qa --fix-loudness`
+        gr.f(f"[{alab}]volume={float(aud['master_db']):.2f}dB[amst]")
+        alab = "amst"
     lufs = ctx.lufs
     if lufs is not None:
         gr.f(f"[{alab}]loudnorm=I={lufs}:TP=-1.5:LRA={getattr(ctx.args, 'lra', 11.0):g},aresample=48000[an]")
         alab = "an"
     lim = getattr(ctx.args, "limiter", None)
     if lim is not None:
-        gr.f(f"[{alab}]alimiter=limit={10 ** (min(lim, 0.0) / 20):.4f}:level=false:attack=1:release=50,"
+        # limited at 4x the sample rate, so peaks between samples (true peak, what platforms measure) are caught too
+        gr.f(f"[{alab}]aresample=192000,alimiter=limit={10 ** (min(lim, 0.0) / 20):.4f}:level=false:attack=1:release=50,"
              f"aresample=48000[alim]")
         alab = "alim"
     gr.f(f"[{alab}]anull[aout]")
+
+
+def word_duck_envelope(ctx, dc, total):
+    """[(a, b, gain points)] for "duck": {"mode": "words", "transcript": ..., "depth": -12, "attack": 0.12,
+    "release": 0.35}: one window per run of speech (words closer than max(0.5, attack + release) merge), the gain
+    a linear multiplier ramping 1 -> depth -> 1 inside it. None if the transcript can't be read."""
+    import captions
+    tpath = dc.get("transcript")
+    if not tpath or not Path(tpath).exists():
+        ctx.warnings.add("duck mode words: no transcript (duck.transcript); used the sidechain compressor")
+        return None
+    t = load_json(tpath)
+    words = captions.remap(t["words"], ctx.edl, t.get("source") or ctx.edl.get("source", ""), keep_fillers=True)
+    att, rel = float(dc.get("attack", 0.12)), float(dc.get("release", 0.35))
+    if att > 5 or rel > 5:      # the sidechain defaults are in ms; this mode takes seconds
+        att, rel = 0.12, 0.35
+    depth = 10 ** (float(dc.get("depth", -12)) / 20)
+    gap = max(0.5, att + rel)
+    runs = []
+    for w in words:
+        if runs and w["s"] - runs[-1][1] <= gap:
+            runs[-1][1] = max(runs[-1][1], w["e"])
+        else:
+            runs.append([w["s"], w["e"]])
+    env = []
+    for a, b in runs:
+        a0, b1 = max(0.0, a - att), min(total, b + rel)
+        env.append((a0, b1, [[a0, 1], [a, depth], [b, depth], [b1, 1]]))
+    return env
 
 
 def track_bus(gr, tr, j, total):
@@ -808,7 +868,10 @@ def track_bus(gr, tr, j, total):
 # --------------------------------------------------------------------------------------------
 # Encoding, stabilisation pre-pass, chunks.
 
-def encoder_args(args, pixfmt, hdr_transfer):
+def encoder_args(args, pixfmt, hdr_transfer, hw=None):
+    if hw:   # a hardware encoder that passed `vs encoders` probing (SDR h264/h265 only)
+        crf = max(args.crf, 26) if args.preview else args.crf
+        return encoders.encoder_args(hw, crf, pixfmt, args.codec), ["-c:a", "aac", "-b:a", "192k"]
     if args.codec == "prores":
         return ["-c:v", "prores_ks", "-profile:v", "3", "-pix_fmt", "yuv422p10le"], ["-c:a", "pcm_s16le"]
     # x264 veryfast vs medium at CRF 18 on real 1080p footage: 2.0x faster, same SSIM (0.9476 vs 0.9480), 5 % smaller
@@ -1107,6 +1170,9 @@ def main():
     ap.add_argument("--crf", type=int, default=18)
     ap.add_argument("--speed", choices=["fast", "balanced", "best"], default="fast",
                     help="encoder effort: fast (x264 veryfast, default), balanced (medium), best (slow, for masters)")
+    ap.add_argument("--hw", choices=["auto", "on", "off"],
+                    help="hardware encoder (VideoToolbox / NVENC / QSV, see `vs encoders`): auto = use one if it works "
+                         "here (default for --preview), on = require one, off = x264/x265 (default for finals)")
     ap.add_argument("--10bit", dest="ten_bit", action="store_true", help="10-bit output (h265/prores): no banding")
     ap.add_argument("--hdr", action="store_true", help="keep HDR (HDR10/HLG) instead of tone-mapping to SDR (h265)")
     ap.add_argument("--range", help="render only this output window, e.g. 20-35")
@@ -1194,15 +1260,26 @@ def main():
 
     if not args.dry_run:
         stab_prepass(ctx, groups)
-    venc, aenc = encoder_args(args, pixfmt, hdr_transfer)
-    settings = {"render": RENDER_VERSION, "W": W, "H": H, "fps": fps, "pixfmt": pixfmt, "codec": args.codec,
+    hw_mode = args.hw or ("auto" if args.preview else "off")
+    hw = None
+    if hw_mode != "off" and args.codec in ("h264", "h265") and not hdr_transfer and pixfmt == "yuv420p":
+        hw = encoders.pick(args.codec, hw_mode)
+    if hw_mode == "on" and not hw:
+        die("--hw on: no working hardware encoder for this codec here (see `vs encoders`)")
+    ctx.hw = hw
+    ctx.sw_enc = encoder_args(args, pixfmt, hdr_transfer)
+    venc, aenc = encoder_args(args, pixfmt, hdr_transfer, hw)
+    settings = {"encoder": hw or ("x265" if args.codec == "h265" else "x264" if args.codec == "h264" else args.codec),
+                "render": RENDER_VERSION, "W": W, "H": H, "fps": fps, "pixfmt": pixfmt, "codec": args.codec,
                 "crf": args.crf, "speed": args.speed, "preview": bool(args.preview), "proxy": bool(ctx.use_proxy), "font": args.font,
                 "preset": args.preset, "hdr": bool(keep_hdr)}
     new_manifest = splice.manifest(edl, groups, total, settings, args.captions)
     new_manifest["args"] = {"argv": sys.argv[1:], "cwd": os.getcwd()}   # how it was rendered (for `vs fix --render`)
     cut_times = new_manifest["cuts"][1:-1]
-    if args.codec == "h264":  # an IDR frame at every hard cut: a later revision can splice there without re-encoding
+    if args.codec == "h264" and not hw:  # an IDR frame at every hard cut: a later revision can splice there without re-encoding
         venc += ["-force_key_frames", ",".join(f"{t:.4f}" for t in [0.0] + cut_times), "-x264-params", "forced-idr=1"]
+    elif hw:
+        venc += ["-force_key_frames", ",".join(f"{t:.4f}" for t in [0.0] + cut_times)]
     sp, parked = None, None
     since = None if (args.since or "none").lower() in ("none", "off", "no", "") else args.since
     if since and since.lower() == "auto":
@@ -1280,9 +1357,11 @@ def full_render(ctx, args, groups, chunks, cache_dir, venc, aenc, fps, total, ou
         if "-force_key_frames" in venc:
             i = venc.index("-force_key_frames")
             venc[i + 1] = "0"
-    cmd = ["ffmpeg", "-y", "-hide_banner", "-v", "error", "-stats", *gr.inputs,
-           "-filter_complex", ";".join(gr.filters), "-map", vmap, "-map", amap,
-           "-t", f"{length:.4f}", *venc, "-r", str(fps), *aenc, "-movflags", "+faststart", str(out)]
+    def final_cmd(v):
+        return ["ffmpeg", "-y", "-hide_banner", "-v", "error", "-stats", *gr.inputs,
+                "-filter_complex", ";".join(gr.filters), "-map", vmap, "-map", amap,
+                "-t", f"{length:.4f}", *v, "-r", str(fps), *aenc, "-movflags", "+faststart", str(out)]
+    cmd = final_cmd(venc)
     for w in sorted(warnings):
         print(f"warning: {w}", file=sys.stderr)
     if preset.get("max") and total > preset["max"]:
@@ -1291,6 +1370,20 @@ def full_render(ctx, args, groups, chunks, cache_dir, venc, aenc, fps, total, ou
         print(shlex.join(cmd))  # copy-paste safe: the graph itself contains quotes
         return
     p = subprocess.run(cmd, capture_output=True, text=True)
+    if p.returncode != 0 and getattr(ctx, "hw", None):
+        # the hardware encoder passed its probe but failed here: remember that, and encode on x264/x265 instead
+        encoders.mark_broken(ctx.hw, (p.stderr or "")[-300:])
+        print(f"warning: {ctx.hw} failed during the render; re-encoding with software (see `vs encoders`)",
+              file=sys.stderr)
+        sw_v = list(ctx.sw_enc[0])
+        if "-force_key_frames" in venc:
+            sw_v += ["-force_key_frames", venc[venc.index("-force_key_frames") + 1]]
+            if args.codec == "h264":
+                sw_v += ["-x264-params", "forced-idr=1"]
+        cmd = final_cmd(sw_v)
+        new_manifest["settings"]["encoder"] = "x265" if args.codec == "h265" else "x264"
+        ctx.hw = None
+        p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode != 0:
         tail = (p.stderr or "")[-2500:]
         die(f"render failed ({p.returncode}). Re-run with --dry-run to see the ffmpeg command.\n{tail}")

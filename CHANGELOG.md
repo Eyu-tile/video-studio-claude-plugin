@@ -3,6 +3,51 @@
 All notable changes to Video Studio by Nexa. Versions follow [Semantic Versioning](https://semver.org):
 MAJOR for breaking changes to commands, files or workflows; MINOR for new features; PATCH for fixes.
 
+## 3.2.0 - 2026-12-08
+
+Faster renders, cleaner talking heads, vertical podcasts, safer ad numbers, more handoffs, and a QA that looks at
+every frame.
+
+### Added
+- **Hardware encoding** (`vs encoders`, `vs render --hw auto|on|off`): VideoToolbox, NVENC and QSV are probed once
+  per ffmpeg build and used when they really work (default for `--preview` drafts), quality mapped from the CRF; an
+  encoder that fails mid-render is marked broken and the render finishes on x264/x265.
+- **Retakes** (`vs retakes`): repeated lines and false starts grouped, the last complete take kept; groups whose
+  takes differ in numbers, negations or names are held back for the person. `--apply` cuts them from an EDL.
+- **Frame-fault watch** (`vs qa watch`, and inside `vs qa`): stray frames and single black frames FAIL, white
+  flashes and flicker WARN. `vs qa --strict` decodes every frame with errors fatal and checks seeking.
+  `vs qa --fix-loudness <edl>` writes the one master gain that reaches the target (new EDL `audio.master_db`).
+- **HyperFrames renders** (`vs hf render`): Chrome workers sized to the machine's real CPUs and memory (cgroups
+  included), `--gpu` when hardware encoding works, retries with fewer workers.
+- **Speaker-following reframe** (`vs reframe`): frames whoever is speaking in a wide shot and splits the screen while
+  two or more talk. New EDL segment key `"split"` (2-4 stacked panels).
+- **Offer cards** (`vs offer check | apply`): prices, discounts, savings, codes and countdowns computed from
+  `offer.json` and checked against each other; written as EDL texts that replace themselves on re-run.
+- **Object tracking** (`vs follow`): track a box both ways with a forward-backward check; the crop follows it
+  (`--punch`) or an overlay is pinned to it (`--overlay`).
+- **Exports**: `vs export --formats xml,otio,capcut`: Premiere/Resolve XML, OpenTimelineIO and CapCut drafts, every
+  cut on a whole frame.
+- **Edit merge** (`vs edl ids`, `vs edl merge`): three-way merge of the person's and the agent's changes, field by
+  field; the person wins conflicts, all listed; undo-able.
+- **Colour match to a reference over many frames**: `vs match ... --lut look.cube`, `vs ai match --frames 8`.
+- **Animated word captions**: `vs captions --style highlight | rise | glow`, and `vs wordcaps` (libass, or the
+  optional fframes sidecar `sidecar/vs-fx` for a transparent caption overlay).
+- **Ducking on the words**: `"duck": {"mode": "words", "transcript": ...}` dips the music exactly while words are
+  spoken (no pumping on breaths or effects).
+
+### Changed
+- Captions: a number is never split from its unit, quotes stay together, cards hold at least 0.7 s and at most 7 s,
+  CJK text is measured wider.
+- The limiter runs at 4x the sample rate so true peaks are caught.
+- `vs qa visual` review.md lists every sheet's frame times as text.
+- The timeline page's bin includes `assets/broll` and `assets/music`; music on the timeline starts at 0 (`start` is
+  the offset into the song); a timeline page with a still (an end card) no longer fails; dropping the music that is
+  already there is not a change.
+- `vs qa visual` flags repeated b-roll only when the same stretch of a source comes back.
+
+### Fixed
+- Text boxes take their `box` colour (they were always black).
+
 ## 3.1.0 - 2026-12-03
 
 A more capable editing agent: it picks b-roll by what is said, checks its own picture, keeps hooks as one ad,

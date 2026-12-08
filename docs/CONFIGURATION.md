@@ -43,6 +43,10 @@ All optional.
 | `VS_LEARN_CACHE` | `~/.cache/video-studio/learn` | library-learning cache |
 | `VS_EARSHOT_HOME`, `VS_REA_HOME` | `~/.cache/video-studio/earshot`, `.../rea-video` | optional local extras |
 | `VS_NO_AI` | unset | set to `1` to use the built-in methods instead of optional libraries (librosa, PySceneDetect) |
+| `VS_ENCODER_CACHE` | `~/.cache/video-studio/encoders.json` | which hardware encoders passed their probe (`vs encoders --refresh` re-probes) |
+| `VS_HW_CANDIDATES` | per OS (VideoToolbox; NVENC, QSV; AMF) | comma list of encoders `vs render --hw` may try |
+| `VS_HF_CMD` | `npx --yes hyperframes` | the HyperFrames command `vs hf render` runs |
+| `VS_FX_BIN` | `vs-fx` on PATH, or the plugin's sidecar build | the fframes caption sidecar for `vs wordcaps --engine fframes` |
 | `VS_YTDLP_CMD` | the venv's `yt-dlp` | use a different downloader |
 
 ## Review and delivery preferences

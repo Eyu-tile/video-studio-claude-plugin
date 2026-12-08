@@ -56,6 +56,11 @@ history (`vs task resume <CODE>`), so any session can pick up where the last one
 - **Match a reference:** `vs match <reference> <draft> --edl work/edl.json`.
 - **Stay in budget:** `vs spend budget --set`, and `vs spend check` before each paid generation.
 - **Many ads at once:** `vs batch plan <briefs.md>`, `setup`, `run`, `status`.
+- **Talking heads:** `vs retakes work/transcript.json --apply work/edl.json -o work/edl.retakes.json`.
+- **Podcast to vertical:** `vs reframe work/edl.json --aspect 9:16 -o work/edl.v.json`.
+- **Prices on screen:** `vs offer apply work/offer.json work/edl.json -o work/edl.offer.json` (numbers computed, never typed).
+- **Word-by-word captions:** `vs captions ... --style highlight` (or `rise`, `glow`).
+- **Finish in CapCut or Premiere:** `vs export work/edl.json -o out/cut --formats capcut,xml`.
 
 ## Next
 

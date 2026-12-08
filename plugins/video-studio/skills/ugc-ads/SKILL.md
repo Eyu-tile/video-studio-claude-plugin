@@ -120,3 +120,10 @@ length, pacing) into `style/moves.md` for this client.
 4. Every claim in the script has evidence in the brief; health, weight-loss, supplement, finance and beauty
    ads get a policy check (Meta bans before/after side-by-sides for weight loss).
 5. Don't polish UGC into a brand film. Raw, native and specific beats glossy.
+
+## Offer cards from a spec (3.2)
+Prices, discounts, codes and deadlines on screen come from `work/offer.json`, never typed into texts by hand:
+`vs offer check work/offer.json` shows every derived number (sale price, percent off, saving, days left) and
+refuses a spec that contradicts itself; `vs offer apply work/offer.json work/edl.json -o work/edl.offer.json` writes
+price-drop, code, countdown, CTA and end-card texts (re-run after any change; it replaces only its own cards).
+Apply it to each hook's EDL (or once on the shared body with `vs ad`).

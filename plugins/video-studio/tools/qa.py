@@ -13,6 +13,7 @@ Usage:
 import argparse
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -49,10 +50,40 @@ def _ffmpeg_log(inp, vf=None, af=None):
     return run(["ffmpeg", "-hide_banner", "-nostats", "-i", inp, "-filter_complex", ";".join(graph), *maps]).stderr
 
 
+def loudness_fix(lufs, peak, target, ceiling=-1.0):
+    """One master gain (dB) that moves integrated loudness to target without pushing true peak over the ceiling."""
+    gain = target - lufs
+    if peak is not None and gain > 0:
+        gain = min(gain, ceiling - peak)
+    return round(gain, 1)
+
+
+def strict_decode(video, duration):
+    """Decode every frame with errors fatal, then seek to 5 points: a broken chunk join or splice fails here."""
+    p = subprocess.run(["ffmpeg", "-hide_banner", "-v", "error", "-xerror", "-err_detect", "explode", "-i", video,
+                        "-f", "null", "-"], capture_output=True, text=True)
+    err = [ln for ln in (p.stderr or "").splitlines() if ln.strip()]
+    if p.returncode != 0 or err:
+        return [("FAIL", "decode errors: " + "; ".join(err[:3]))]
+    bad = []
+    for f in (0.05, 0.25, 0.5, 0.75, 0.95):
+        t = duration * f
+        q = subprocess.run(["ffmpeg", "-hide_banner", "-v", "error", "-ss", f"{t:.3f}", "-i", video, "-frames:v", "1",
+                            "-f", "null", "-"], capture_output=True, text=True)
+        if q.returncode != 0 or (q.stderr or "").strip():
+            bad.append(fmt_ts(t))
+    if bad:
+        return [("FAIL", f"seeking fails at {', '.join(bad)}")]
+    return [("PASS", "every frame decodes with errors fatal; seeks at 5 points work")]
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "visual":  # vs qa visual ...: shot-by-shot picture review
         import qa_visual
         return qa_visual.main()
+    if len(sys.argv) > 1 and sys.argv[1] == "watch":   # vs qa watch ...: frame-by-frame fault watch
+        import qa_watch
+        return qa_watch.main()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("input")
     ap.add_argument("--edl")
@@ -65,6 +96,11 @@ def main():
                                                       "repeatable")
     ap.add_argument("--brand", help="also check the brand's lessons (vs lessons): a broken MUST lesson FAILs")
     ap.add_argument("--captions", help="the .ass burned in (for caption lessons)")
+    ap.add_argument("--strict", action="store_true",
+                    help="also decode every frame with errors fatal and seek to 5 points: catches broken joins")
+    ap.add_argument("--fix-loudness", metavar="EDL",
+                    help="write the one master gain that reaches --lufs (capped by true peak) into this EDL")
+    ap.add_argument("--no-watch", action="store_true", help="skip the frame-by-frame fault watch")
     ap.add_argument("-o", "--out")
     args = ap.parse_args()
 
@@ -118,6 +154,7 @@ def main():
         summ = log[log.rfind("Summary:"):]
         mi = re.search(r"I:\s+(-?[\d.]+) LUFS", summ)
         mp = re.search(r"Peak:\s+(-?[\d.]+|-inf) dBFS", summ)
+        lufs = peak = None
         if mi:
             lufs = float(mi.group(1))
             lvl = "PASS" if abs(lufs - args.lufs) <= 1.5 else "WARN"
@@ -125,6 +162,14 @@ def main():
         if mp and mp.group(1) != "-inf":
             peak = float(mp.group(1))
             add("PASS" if peak <= -1.0 else "WARN", "true-peak", f"{peak:.1f} dBTP (want ≤ -1.0)")
+        if args.fix_loudness and lufs is not None:
+            gain = loudness_fix(lufs, peak, args.lufs)
+            e = load_json(args.fix_loudness)
+            aud = e.setdefault("audio", {})
+            aud["master_db"] = round(float(aud.get("master_db", 0)) + gain, 1)
+            save_json(args.fix_loudness, e)
+            add("INFO", "loudness-fix", f"{gain:+.1f} dB master gain written to {args.fix_loudness} "
+                                        f"(master_db now {aud['master_db']:+.1f}); re-render once")
         sil = re.findall(r"silence_end: ([\d.]+) \| silence_duration: ([\d.]+)", log)
         add("WARN" if sil else "PASS", "silences",
             ", ".join(f"{float(d):.1f}s ending {fmt_ts(float(e))}" for e, d in sil[:6]) if sil
@@ -138,6 +183,20 @@ def main():
     freezes = re.findall(r"freeze_start: ([\d.]+)", log)
     add("WARN" if freezes else "PASS", "frozen-frames",
         ", ".join(fmt_ts(float(a)) for a in freezes[:6]) + " (fine for slides/stills)" if freezes else "none")
+
+    if not args.no_watch:
+        try:
+            import qa_watch
+            found = qa_watch.watch(args.input, *(window or (None, None)))
+        except SystemExit:   # no numpy: the watch is optional
+            found = None
+        if found is not None:
+            bad = [x for x in found if x["level"] == "FAIL"]
+            add("FAIL" if bad else "WARN" if found else "PASS", "frame-faults",
+                "; ".join(x["msg"] for x in found[:6]) if found else "no stray, black or flash frames")
+    if args.strict:
+        for lvl, msg in strict_decode(args.input, info["duration"]):
+            add(lvl, "strict-decode", msg)
 
     brand = args.brand or os.environ.get("VS_BRAND")
     if not brand and args.edl:

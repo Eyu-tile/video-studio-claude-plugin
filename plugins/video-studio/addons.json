@@ -154,9 +154,9 @@
     {
       "id": "local-extras",
       "name": "Local extras",
-      "summary": "Heavier local tools: earshot listening for sound design, rea-video shot forensics, Demucs stem separation, OpenCV scene and subject tools.",
+      "summary": "Heavier local tools: earshot listening for sound design, rea-video shot forensics, Demucs stem separation, OpenCV scene and subject tools. Optional vs-fx caption sidecar (fframes): word captions as a transparent overlay.",
       "needs": "Disk space (Demucs is about 2 GB). No account.",
-      "setup": "vs setup --earshot | --rea | --stems | --ai",
+      "setup": "vs setup --earshot | --rea | --stems | --ai; vs-fx: cargo build --release in plugins/video-studio/sidecar/vs-fx (needs Rust and libvpx headers)",
       "skills": [
         "video-sound-design",
         "video-breakdown"
@@ -164,7 +164,8 @@
       "commands": [
         "vs earshot",
         "vs rea",
-        "vs ai"
+        "vs ai",
+        "vs wordcaps"
       ],
       "check": {
         "any_path": [

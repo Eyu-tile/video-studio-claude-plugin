@@ -1,6 +1,6 @@
 # Command reference
 
-Every `vs` command in Video Studio 3.1.0, generated from `vs help` by `scripts/gen_docs.py`.
+Every `vs` command in Video Studio 3.2.0, generated from `vs help` by `scripts/gen_docs.py`.
 Run `vs <command> --help` for the full options of a command. Commands marked *add-on* need the
 add-on named after them (see [ADDONS.md](ADDONS.md)); everything else is core and needs no account.
 
@@ -31,6 +31,7 @@ add-on named after them (see [ADDONS.md](ADDONS.md)); everything else is core an
 | `vs breakdown <ref.mp4> -o work/ref` | how a reference was made: cuts, camera moves, look, beat sync, hits + remake_edl.json |
 | `vs rea decompose <ref.mp4> -o out/ref` | deep forensics (optional, vs setup --rea): live/AI/3D/screen per shot, OCR text *(add-on: local-extras)* |
 | `vs silences <in> -o work/sil.json [--edl work/edl.json]` |  |
+| `vs retakes <transcript.json> [--apply work/edl.json -o work/edl.retakes.json]` | repeated lines + false starts: keep the last complete take; numbers/negations/names that differ are held back |
 | `vs filmstrip <video> -o x.png --every 5 \| --at 1,2 \| --cuts edl.json` |  |
 | `vs beats detect <music> -o work/beats.json` |  |
 | `vs sync <ref> <other>... -o work/sync.json` | align cameras/recorders by audio |
@@ -73,11 +74,18 @@ add-on named after them (see [ADDONS.md](ADDONS.md)); everything else is core an
 | Command | What it does |
 |---|---|
 | `vs cuts <transcript.json> -o work/edl.json [--max-pause 0.45]` |  |
+| `vs reframe <edl> --aspect 9:16 -o work/edl.v.json [--hold 1.2 --no-split]` | podcasts/interviews: frame whoever speaks, split-screen when two talk |
 | `vs beats snap <edl> --beats work/beats.json -o work/edl.beat.json [--every 2]` |  |
 | `vs multicam --sync s.json --angle V=MIC ... [--wide V] --mix A --end T -o work/edl.json` |  |
-| `vs captions <transcript.json> <edl.json> -o work/captions --style bold-pop\|clean\|minimal\|karaoke --aspect 9:16` |  |
+| `vs captions <transcript.json> <edl.json> -o work/captions --style bold-pop\|clean\|minimal\|karaoke\|highlight\|rise\|glow --aspect 9:16` |  |
+| `vs wordcaps <transcript> <edl> -o work/wc --style highlight [--engine auto\|ass\|fframes --edl-out e.json] \| --status` | animated word captions *(add-on: local-extras)* |
 | `vs render <edl.json> -o out/draft.mp4 [--preview --preset reels --captions c.ass --range 10-20]` |  |
-| `vs edl show\|at\|lint\|trim\|split\|cut\|delete\|move\|insert\|set\|undo\|redo\|history\|diff <edl>` | small edits with version history |
+| `vs encoders [--refresh]` | hardware encoders that work here; vs render --hw auto\|on\|off (auto for --preview), software fallback |
+| `vs edl show\|at\|lint\|trim\|split\|cut\|delete\|move\|insert\|set\|undo\|redo\|history\|diff\|ids\|merge <edl>` | small edits with version history |
+| `vs edl merge <edl> --base v3 --person their.json` | three-way merge of the person's and the agent's edits (person wins conflicts) |
+| `vs follow <edl> --seg 3 --box x,y,w,h --at 12.4 --punch \| --overlay 0 -o e.json` | track an object: crop follows it, or pin an overlay to it |
+| `vs offer check work/offer.json \| apply work/offer.json <edl> -o e.json` | price drops, codes, countdowns, end cards: every number computed |
+| `vs hf render [hyperframes render args] \| hf workers` | HyperFrames renders with the right number of Chrome workers, retried on failure |
 | `vs review <edl> [--preset reels --captions c.ass --transcript t.json]` | lint + preview render + QA + images -> work/review/rNN/review.md |
 | `vs notes add work/notes.json --edl work/edl.json notes.txt \| list \| done <id> --how "..."` | timestamped feedback as a checklist |
 | `vs translate export <transcript> <edl> -o work/tr/es.json --lang es \| check \| subs \| dub --clips dir` | subtitles + dubbing *(add-on: ai-voice)* |
@@ -107,11 +115,12 @@ add-on named after them (see [ADDONS.md](ADDONS.md)); everything else is core an
 
 | Command | What it does |
 |---|---|
-| `vs qa <video> --edl e.json --transcript t.json [--preset reels --max-length 60]` |  |
+| `vs qa <video> --edl e.json --transcript t.json [--preset reels --max-length 60 --strict --fix-loudness e.json]` |  |
+| `vs qa watch <video>` | frame-by-frame faults: stray frames, single black frames, white flashes, flicker (in vs qa too) |
 | `vs qa visual <edl> --video out/draft.mp4 [--transcript tx --project P --min-broll 3]` | shot sheets + black/frozen/repeat/short/off-topic b-roll checks |
-| `vs match <ref.mp4> <draft.mp4> [--edl e.json]` | how the draft differs from a reference: pace, hook, motion, look, sound (score + fixes) |
+| `vs match <ref.mp4> <draft.mp4> [--edl e.json --lut work/look.cube]` | how the draft differs from a reference: pace, hook, motion, look, sound (score + fixes) |
 | `vs eval list \| prepare -o evals/run \| score <run> \| compare <old run> <new run>` | evaluation suite: does each release edit better? |
 | `vs convert <in> -o out.gif\|.webm\|.mov\|.mp3\|.wav\|.mp4 [--target-mb 15 --enhance-voice --height 1080]` |  |
 | `vs thumbs <video> -o work/thumbs [--at 12.4 --title "TEXT" --size 1280x720]` |  |
-| `vs export <edl.json> -o out/rough_cut` | CMX3600 .edl + .fcpxml for Premiere/Resolve/FCP |
+| `vs export <edl.json> -o out/rough_cut [--formats edl,fcpxml,xml,otio,capcut]` | Premiere/Resolve/FCP/OTIO/CapCut |
 | `vs yt-dlp <args>` | downloader from the plugin venv |

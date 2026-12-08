@@ -9,6 +9,10 @@ Styles:
   bold-pop  1-3 words, uppercase, active word in accent colour (short-form / Reels / TikTok)
   clean     sentence chunks on a soft box, bottom third (YouTube, LinkedIn, explainers)
   minimal   small, lower-case-friendly, thin outline (calm/brand films)
+  karaoke   words fill with the accent colour as they are spoken
+  highlight the spoken word on a thick accent outline (CapCut-style word highlight), the others white
+  rise      words fade and rise in one by one as they are spoken
+  glow      the spoken word glows in the accent colour
 
 Usage:
   vs captions work/transcript.json work/edl.json -o work/captions --style bold-pop --aspect 9:16 --accent "#FFD400"
@@ -69,17 +73,42 @@ def remap(words, edl, tsrc, keep_fillers=False):
     return out
 
 
+UNITS = {"%", "percent", "per", "dollars", "dollar", "usd", "euros", "eur", "pounds", "kg", "g", "mg", "ml", "l", "lbs",
+         "lb", "oz", "km", "m", "cm", "mm", "miles", "mph", "minutes", "minute", "min", "mins", "seconds", "second", "sec",
+         "hours", "hour", "hrs", "days", "day", "weeks", "week", "months", "month", "years", "year", "x", "times", "k",
+         "million", "billion", "calories", "kcal", "steps", "off"}
+
+
+def text_units(s):
+    """Display width in Latin characters: a CJK character counts as 2.6 (42 Latin = 16 CJK on one line)."""
+    return sum(2.6 if "\u2e80" <= ch <= "\u9fff" or "\uac00" <= ch <= "\ud7af" or "\u3040" <= ch <= "\u30ff" else 1
+               for ch in s)
+
+
+def _number(w):
+    t = w.strip().strip(".,!?;:")
+    return any(ch.isdigit() for ch in t) or t.startswith(("$", "€", "£"))
+
+
 def chunk(words, max_words, max_chars, pause=0.4):
-    cur = []
+    """Caption cards. Breaks at end punctuation, at pauses, and when a card is full; never between a number and its
+    unit ("20 | percent"), never inside quotes while there is room (a card may run 50 % over to finish them), and a
+    comma only breaks once the card has two words."""
+    cur, in_quote = [], False
     for i, w in enumerate(words):
         if cur:
             gap = w["s"] - cur[-1]["e"]
-            text_len = sum(len(x["w"]) + 1 for x in cur) + len(w["w"])
-            if (len(cur) >= max_words or text_len > max_chars or gap > pause
-                    or cur[-1]["w"].endswith((".", "?", "!", ","))):
+            text_len = text_units(" ".join(x["w"] for x in cur + [w]))
+            full = len(cur) >= max_words or text_len > max_chars
+            glue = _number(cur[-1]["w"]) and w["w"].strip().strip(".,!?;:").lower() in UNITS
+            quoted = in_quote and text_len <= max_chars * 1.5
+            end = cur[-1]["w"].rstrip("\"')").endswith((".", "?", "!"))
+            comma = cur[-1]["w"].endswith(",") and len(cur) >= min(2, max_words)
+            if gap > pause or end or comma or (full and not glue and not quoted):
                 yield cur
-                cur = []
+                cur, in_quote = [], False
         cur.append(w)
+        in_quote ^= w["w"].count('"') % 2 == 1 or w["w"].count("\u201c") + w["w"].count("\u201d") == 1
     if cur:
         yield cur
 
@@ -89,7 +118,8 @@ def main():
     ap.add_argument("transcript")
     ap.add_argument("edl", help="EDL the video is rendered from (use the same one!)")
     ap.add_argument("-o", "--out", required=True, help="output path without extension")
-    ap.add_argument("--style", choices=["bold-pop", "clean", "minimal", "karaoke"], default="clean")
+    ap.add_argument("--style", choices=["bold-pop", "clean", "minimal", "karaoke", "highlight", "rise", "glow"],
+                    default="clean")
     ap.add_argument("--preset", help="platform preset name; sets --aspect (reels, shorts, youtube, ...)")
     ap.add_argument("--aspect", choices=list(ASPECTS), default="16:9", help="must match render.py --aspect")
     ap.add_argument("--font", default="Inter", help="font family (must be installed / fontconfig)")
@@ -116,6 +146,16 @@ def main():
         size, mw, mc, bold, upper = int(base * 0.052), args.max_words or 8, 42, -1, False
         border, outline, shadow, back = 3, max(base // 90, 8), 0, ass_color("#000000", 0x60)
         margin_v = int(H * (0.22 if vertical else 0.07))
+        align = 2
+    elif args.style in ("highlight", "glow"):
+        size, mw, mc, bold, upper = int(base * 0.068), args.max_words or 4, 24, -1, args.style == "highlight"
+        border, outline, shadow, back = 1, max(base // 170, 3), 0, ass_color("#000000", 0x00)
+        margin_v = int(H * (0.28 if vertical else 0.12))
+        align = 2
+    elif args.style == "rise":
+        size, mw, mc, bold, upper = int(base * 0.060), args.max_words or 6, 30, -1, False
+        border, outline, shadow, back = 1, max(base // 160, 3), 1, ass_color("#000000", 0x40)
+        margin_v = int(H * (0.24 if vertical else 0.09))
         align = 2
     elif args.style == "karaoke":
         size, mw, mc, bold, upper = int(base * 0.058), args.max_words or 6, 32, -1, False
@@ -161,7 +201,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         # Hold until the next chunk starts (max +0.6s) so captions don't flicker off between words.
         nxt = chunks[ci + 1][0]["s"] if ci + 1 < len(chunks) else c[-1]["e"] + 0.6
         end = min(nxt, c[-1]["e"] + 0.6)
-        end = max(end, min(start + 0.3, nxt))
+        min_on = 0.3 if args.style == "bold-pop" else 0.7     # readable: at least 0.7 s on screen (one-word pops: 0.3)
+        end = max(end, min(start + min_on, nxt))
+        end = min(end, start + 7.0)                            # and never more than 7 s
         toks = [(w["w"].upper() if upper else w["w"]).replace("{", "(").replace("}", ")") for w in c]
         srt.append(f"{len(srt) + 1}\n{srt_ts(start)} --> {srt_ts(end)}\n{' '.join(t.strip() for t in toks)}\n")
         if args.style == "bold-pop":
@@ -183,6 +225,33 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 parts.append(f"{{\\kf{max(int((w['e'] - max(w['s'], t)) * 100), 1)}}}{tok} ")
                 t = max(w["e"], t)
             events.append(f"Dialogue: 0,{ass_ts(start)},{ass_ts(end)},Cap,,0,0,0,,{''.join(parts).rstrip()}")
+        elif args.style in ("highlight", "glow"):
+            hl = max(int(size * 0.22), 6)
+            dark = ass_color("#111111")
+            for k, w in enumerate(c):
+                ws = w["s"] if k else start
+                we = c[k + 1]["s"] if k + 1 < len(c) else end
+                pop = "{\\fad(40,0)}" if k == 0 else ""
+                if args.style == "highlight":
+                    on = f"{{\\c{dark}\\3c{acc}\\bord{hl}\\fscx106\\fscy106}}"
+                    off = f"{{\\c{txt}\\3c{ass_color('#000000')}\\bord{outline}\\fscx100\\fscy100}}"
+                    line = " ".join(f"{on}{t}{off}" if j == k else t for j, t in enumerate(toks))
+                    events.append(f"Dialogue: 0,{ass_ts(ws)},{ass_ts(we)},Cap,,0,0,0,,{pop}{line}")
+                    continue
+                # glow: a blurred accent halo on a layer below (every other word invisible there), crisp text above
+                hide, show = "{\\alpha&HFF&}", "{\\alpha&H00&}"
+                halo = " ".join(f"{show}{{\\1a&HFF&\\3c{acc}\\bord{hl}\\blur{max(size // 6, 6)}}}{t}{hide}" if j == k
+                                else t for j, t in enumerate(toks))
+                events.append(f"Dialogue: 0,{ass_ts(ws)},{ass_ts(we)},Cap,,0,0,0,,{pop}{hide}{halo}")
+                crisp = " ".join(f"{{\\c{acc}}}{t}{{\\c{txt}}}" if j == k else t for j, t in enumerate(toks))
+                events.append(f"Dialogue: 1,{ass_ts(ws)},{ass_ts(we)},Cap,,0,0,0,,{pop}{crisp}")
+        elif args.style == "rise":
+            # each word invisible and a little low until it is spoken, then fades and settles in 160 ms
+            parts = []
+            for w, tok in zip(c, toks):
+                t0 = max(int((w["s"] - start) * 1000), 0)
+                parts.append(f"{{\\alpha&HFF&\\fscy70\\t({t0},{t0 + 160},\\alpha&H00&\\fscy100)}}{tok}")
+            events.append(f"Dialogue: 0,{ass_ts(start)},{ass_ts(end)},Cap,,0,0,0,,{{\\fad(0,90)}}{' '.join(parts)}")
         else:
             events.append(f"Dialogue: 0,{ass_ts(start)},{ass_ts(end)},Cap,,0,0,0,,{{\\fad(80,80)}}{' '.join(toks)}")
 
