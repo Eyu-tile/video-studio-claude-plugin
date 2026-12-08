@@ -30,6 +30,9 @@ from vs_common import die, is_image, load_json, need, probe, run, save_json, tim
 BLACK_MIN, FREEZE_MIN = 0.25, 1.0
 
 
+REPEAT_GAP = 20.0  # seconds apart in the source: closer than this counts as the same b-roll again
+
+
 def events(video):
     """[(kind, start, end)] for black and frozen stretches, one decode at 480 px."""
     log = run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(video), "-vf",
@@ -57,7 +60,7 @@ def shot_sheet(video, a, b, dest, label):
         p = subprocess.run(["ffmpeg", "-y", "-v", "error", *ins, "-filter_complex", vf, "-frames:v", "1", str(dest)],
                            capture_output=True, text=True)
         if p.returncode == 0:
-            return
+            return [round(t, 2) for t in ts]
     die(f"could not make a frame sheet for {label}: {p.stderr[-500:]}")
 
 
@@ -134,7 +137,9 @@ def main():
                 add("FAIL", k, f"same footage as shot {j + 1} ({Path(src).name} {max(s0, it['start']):.1f}-{min(e0, it['end']):.1f}s)")
                 break
         else:  # talking shots come from one recording; only repeated b-roll looks repetitive
-            prev = [j for j, _ in seen.get(src, []) if shots[j]["seg"].get("mute")]
+            # a short clip used twice looks repetitive; other parts of a long film or recording do not
+            prev = [j for j, (s0, e0) in seen.get(src, []) if shots[j]["seg"].get("mute")
+                    and min(abs(it["start"] - e0), abs(s0 - it["end"])) < REPEAT_GAP]
             if prev and it["seg"].get("mute") and not is_image(src):
                 add("WARN", k, f"{Path(src).name} also used as b-roll in shot {prev[0] + 1}")
         seen.setdefault(src, []).append((k, (it["start"], it["end"])))
@@ -177,10 +182,10 @@ def main():
                 add("WARN", k, f"b-roll may not show what is said (\"{said[:50]}\"); {best['name']} matches "
                                f"{', '.join(best['matched'])}")
         sheet = out / f"shot_{k + 1:02d}.jpg"
-        shot_sheet(video, a0, max(b0, a0 + 0.05), sheet, f"{k + 1}  {a0:.1f}s  {name}")
+        at = shot_sheet(video, a0, max(b0, a0 + 0.05), sheet, f"{k + 1}  {a0:.1f}s  {name}")
         sheets.append(sheet)
         rows.append({"shot": k + 1, "t": round(a0, 2), "d": round(ln, 2), "clip": name, "broll": broll_shot,
-                     "said": said, "sheet": sheet.name})
+                     "said": said, "sheet": sheet.name, "frames": at})
     board(sheets, out / "board.jpg")
 
     fails = [f for f in findings if f["level"] == "FAIL"]
@@ -192,10 +197,11 @@ def main():
           "Does a caption or graphic cover the subject? Anything off-brand or against the client's lessons?", ""]
     if findings:
         md += ["## Machine findings", ""] + [f"- **{f['level']}** shot {f['shot']}: {f['msg']}" for f in findings] + [""]
-    md += ["## Shots", "", "| # | at | length | clip | b-roll | said | sheet |", "|---|---|---|---|---|---|---|"]
+    md += ["## Shots", "", "Sheet frames are listed here as text (labels drawn on small images are hard to read).", "",
+           "| # | at | length | clip | b-roll | said | sheet | frames at |", "|---|---|---|---|---|---|---|---|"]
     for r in rows:
         md.append(f"| {r['shot']} | {r['t']:.1f}s | {r['d']:.1f}s | {r['clip']} | {'yes' if r['broll'] else ''} | "
-                  f"{r['said'].replace('|', '/')[:80]} | {r['sheet']} |")
+                  f"{r['said'].replace('|', '/')[:80]} | {r['sheet']} | {' / '.join(f'{t:.2f}s' for t in r['frames'])} |")
     (out / "review.md").write_text("\n".join(md) + "\n")
     save_json(out / "report.json", {"video": str(video), "edl": str(a.edl), "min_broll": min_broll, "findings": findings,
                                     "shots": rows})

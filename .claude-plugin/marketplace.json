@@ -11,7 +11,7 @@
       "name": "video-studio",
       "source": "./plugins/video-studio",
       "description": "Agentic video editing for Claude Code: plan, cut, render, caption, grade, mix, QA and export any video, with review and timeline pages for fast revisions. Optional add-ons for AI generation, voice, stock media, Drive delivery and social posting.",
-      "version": "3.1.1",
+      "version": "3.2.1",
       "category": "productivity"
     }
   ]

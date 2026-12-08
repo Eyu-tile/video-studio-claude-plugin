@@ -4,9 +4,14 @@ Premiere Pro, DaVinci Resolve or Final Cut Pro.
 
   .edl   CMX3600 (Premiere, Resolve, Avid; File > Import > EDL)
   .fcpxml  FCPXML 1.10 (Final Cut Pro, Resolve; File > Import > XML)
+  .xml     Premiere / Resolve XML (xmeml v4; Premiere: File > Import)                       --formats xml
+  .otio    OpenTimelineIO (Resolve 18+, Nuke Studio, Hiero, any OTIO tool)                     --formats otio
+  _capcut/ a CapCut draft folder: copy it into CapCut's drafts folder and it opens there    --formats capcut
+           (clips, speed and the music bed; captions and texts are not carried over)
 
 Usage:
-  python3 video-studio/scripts/export_edl.py work/edl.json -o out/rough_cut --fps 30
+  vs export work/edl.json -o out/rough_cut --fps 30
+  vs export work/edl.json -o out/rough_cut --formats edl,fcpxml,xml,otio,capcut --aspect 9:16
 """
 import argparse
 import sys
@@ -14,7 +19,7 @@ from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
 sys.path.insert(0, str(Path(__file__).parent))
-from vs_common import edl_segments, load_json, probe  # noqa: E402
+from vs_common import ASPECTS, die, edl_segments, load_json, probe  # noqa: E402
 
 
 def tc(t, fps):
@@ -32,7 +37,13 @@ def main():
     ap.add_argument("-o", "--out", required=True, help="output path without extension")
     ap.add_argument("--fps", type=float, help="timeline fps (default: first source)")
     ap.add_argument("--title", default="Claude rough cut")
+    ap.add_argument("--formats", default="edl,fcpxml", help="comma list of edl, fcpxml, xml, otio, capcut")
+    ap.add_argument("--aspect", choices=list(ASPECTS), help="sequence frame (default: the first source's size)")
     args = ap.parse_args()
+    formats = {f.strip() for f in args.formats.split(",") if f.strip()}
+    bad = formats - {"edl", "fcpxml", "xml", "otio", "capcut"}
+    if bad:
+        die(f"unknown format(s): {', '.join(sorted(bad))}")
 
     edl = load_json(args.edl)
     segs = list(edl_segments(edl))
@@ -52,7 +63,8 @@ def main():
         lines.append(f"* FROM CLIP NAME: {Path(src).name}")
         lines.append("")
         rec += b - a
-    out.with_suffix(".edl").write_text("\n".join(lines), encoding="utf-8")
+    if "edl" in formats:
+        out.with_suffix(".edl").write_text("\n".join(lines), encoding="utf-8")
 
     # FCPXML: rational times in frames/fps.
     def rt(t):
@@ -91,8 +103,16 @@ def main():
   </library>
 </fcpxml>
 """
-    out.with_suffix(".fcpxml").write_text(xml, encoding="utf-8")
-    print(f"{len(segs)} events -> {out.with_suffix('.edl')}, {out.with_suffix('.fcpxml')}")
+    made = []
+    if "edl" in formats:
+        made.append(out.with_suffix(".edl"))
+    if "fcpxml" in formats:
+        out.with_suffix(".fcpxml").write_text(xml, encoding="utf-8")
+        made.append(out.with_suffix(".fcpxml"))
+    W, H = ASPECTS[args.aspect] if args.aspect else (p0["width"], p0["height"])
+    import nle_export
+    made += nle_export.write_all(edl, out, fps, args.title, formats, W, H)
+    print(f"{len(segs)} events -> {', '.join(str(m) for m in made)}")
 
 
 if __name__ == "__main__":

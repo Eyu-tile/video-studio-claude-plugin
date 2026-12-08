@@ -34,6 +34,30 @@ Telemetry: the HyperFrames CLI sends usage telemetry, and the `hyperframes` skil
   `tools/archive.py` follow its approach and numbers (reimplemented, not copied verbatim). The archive.org metadata
   fixtures in `tests/fixtures/archive/` come from its `research/raw/meta/` captures.
 
+- **OpenFilm** ([openfilm/openfilm](https://github.com/openfilm/openfilm), MIT, Copyright (c) 2026 OpenFilm
+  contributors): the CapCut draft layout in `tools/nle_export.py` (draft_content.json / draft_meta_info.json fields,
+  microsecond frame-edge timing) follows its `plugins/film/server/jianying.mjs`; the hardware-encoder probing and
+  CRF mapping in `tools/encoders.py`, the frame-fault watch in `tools/qa_watch.py`, the one-step loudness fix and
+  the caption reading rules follow its approach and numbers (reimplemented in Python, not copied verbatim).
+
+  > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+  > documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+  > the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+  > to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above
+  > copyright notice and this permission notice shall be included in all copies or substantial portions of the
+  > Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+- **fframes** ([dmtrKovalenko/fframes](https://github.com/dmtrKovalenko/fframes), MIT, Copyright (c) 2025-2026
+  Dmitriy Kovalenko): the optional `sidecar/vs-fx` binary links it (crates.io `fframes` 1.4.4) to draw word captions.
+  It is built without GPL codecs (no x264/x265, no `libav-agree-gpl`); FFmpeg inside it is LGPL-2.1 and libvpx is
+  BSD-3-Clause. A distributed vs-fx build must ship these notices and FFmpeg's LGPL terms.
+
+# Bundled skills that load GSAP
+
+- Several **HyperFrames** blocks and examples animate with **GSAP** (Webflow's "Standard No Charge" licence,
+  https://gsap.com/standard-license): free for videos you make, client work included; not for a product whose end
+  users pay to use it, and not for visual no-code animation builders. Video Studio's own templates do not ship GSAP.
+
 # Optional external tools (installed on request, not bundled)
 
 - **rea-video** ([JuneYaooo/rea-video](https://github.com/JuneYaooo/rea-video), Apache-2.0): installed by

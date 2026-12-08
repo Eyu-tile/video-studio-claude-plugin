@@ -46,6 +46,16 @@ TH = 128          # thumbnail height in the sprites (px)
 FRAMES = 3       # frames per clip (start, middle, end) for hover scrubbing
 
 
+def load_edl(path):
+    """An EDL with every segment's src and start spelled out (stills and shots from the main source omit them)."""
+    edl = load_json(path)
+    for seg in edl.get("segments", []):
+        if not seg.get("src") and edl.get("source"):
+            seg["src"] = edl["source"]
+        seg.setdefault("start", 0)
+    return edl
+
+
 def seg_len(s):
     return (float(s["end"]) - float(s["start"])) / float(s.get("speed") or 1)
 
@@ -156,7 +166,7 @@ def build_tracks(edl, dur):
                            "label": tr.get("name", "audio").title(), "kind": "audio", "items": items})
     if edl.get("music"):
         tracks.append({"id": "M1", "label": "Music", "kind": "music",
-                       "items": [{"t": float(edl["music"].get("start", 0)), "d": round(dur, 3), "name": Path(edl["music"]["file"]).stem}]})
+                       "items": [{"t": 0, "d": round(dur, 3), "name": Path(edl["music"]["file"]).stem}]})  # start = offset into the song
     return tracks
 
 
@@ -179,7 +189,7 @@ def cmd_make(a):
     tmp.mkdir(parents=True, exist_ok=True)
 
     # body = the run of shots every hook shares, matched from the end (hooks differ only at the start)
-    edls = [load_json(v["edl"]) for v in variants]
+    edls = [load_edl(v["edl"]) for v in variants]
     keys = [[shot_key(s) for s in e.get("segments", [])] for e in edls]
     body_n = min(len(k) for k in keys) if len(variants) > 1 else len(keys[0])
     if len(variants) > 1:
@@ -233,7 +243,7 @@ def cmd_make(a):
     shot_sprite = sprite(pngs, out / "shots.jpg", tw)
 
     # ---- project bin ----
-    roots = [proj / r for r in (a.bin.split(",") if a.bin else ["raw", "assets/graphics", "work/gfx"])]
+    roots = [proj / r for r in (a.bin.split(",") if a.bin else ["raw", "assets/broll", "assets/graphics", "assets/music", "work/gfx"])]
     files, seen = [], set()
     for r in roots:
         for f in sorted(r.rglob("*")) if r.exists() else []:
@@ -340,7 +350,7 @@ def cmd_apply(a):
         suffix = a.suffix or die("--suffix is required with a timeline folder (e.g. --suffix v7)")
         for v in variants:
             src = resolve(v["edl"], proj, ws)
-            edl = load_json(src)
+            edl = load_edl(src)
             mine = rows_for(rows, v["name"], len(edl["segments"]), variants[0]["name"])
             stem = src.name[:-len(".edl.json")] if src.name.endswith(".edl.json") else src.stem
             dest = src.with_name(f"{stem}_{suffix}{'.edl.json' if src.name.endswith('.edl.json') else src.suffix}")
@@ -349,7 +359,7 @@ def cmd_apply(a):
         return
     if not a.out:
         die("-o <new edl> is required when applying to a single EDL")
-    edl = load_json(target)
+    edl = load_edl(target)
     apply_one(edl, rows_for(rows, None, len(edl["segments"]), None) if any(r.get("scope") for r in rows) else rows,
               Path(a.out), proj, ws)
 
@@ -434,6 +444,9 @@ def apply_one(edl, rows, out_path, proj, ws):
                 notes.append(f"music {r['src']} not found, skipped")
                 continue
             old = Path(edl["music"]["file"]).name if edl.get("music") else "none"
+            if edl.get("music") and Path(edl["music"]["file"]).resolve() == src.resolve():
+                log.append(f"music: {src.name} is already the music, unchanged")
+                continue
             edl["music"] = {**(edl.get("music") or {"gain_db": -20, "duck": True}), "file": str(src.resolve())}
             log.append(f"music: {old} -> {src.name} (gain and ducking kept)")
             notes.append("music changed: refit it to the edit length on downbeats (vs music fit) before the final")
@@ -479,7 +492,7 @@ def apply_one(edl, rows, out_path, proj, ws):
         print("notes for Claude (do these by hand or ask):")
         for x in notes:
             print("  - " + x)
-    print(f"next: vs render {out_path} -o <out>/<final>_vN.mp4 ...  (2.17 reuses the earlier render; only the changed shots re-encode)")
+    print(f"next: vs render {out_path} -o <out>/<final>_vN.mp4 ...  (reuses the earlier render; only the changed shots re-encode)")
 
 
 def cmd_preview(a):
@@ -491,7 +504,7 @@ def cmd_preview(a):
     v = next((x for x in variants if x["name"] == a.hook), None) if a.hook else variants[0]
     if not v:
         die(f"no hook {a.hook}; hooks: {', '.join(x['name'] for x in variants)}")
-    edl = load_json(resolve(v["edl"], proj, ws))
+    edl = load_edl(resolve(v["edl"], proj, ws))
     rows = rows_for(load_rows(a.changes), v["name"], len(edl["segments"]), variants[0]["name"])
     tmp_edl = target / f"preview_{present.slug(v['name'])}.edl.json"
     apply_one(edl, rows, tmp_edl, proj, ws)
@@ -527,7 +540,7 @@ def main():
     m.add_argument("--project", required=True)
     m.add_argument("--version")
     m.add_argument("--title")
-    m.add_argument("--bin", help="comma list of project folders for the bin (default raw,assets/graphics,work/gfx)")
+    m.add_argument("--bin", help="comma list of project folders for the bin (default raw,assets/broll,assets/graphics,assets/music,work/gfx)")
     m.add_argument("--max-bin", type=int, default=160)
     m.add_argument("--aspect", default="9:16", help="frame of the monitor and thumbnails (default 9:16)")
     m.add_argument("--max-mb", type=float, default=14.0, help="size of each hook's program copy (published files: 15 MB max)")

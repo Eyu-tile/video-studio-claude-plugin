@@ -19,6 +19,10 @@ that point move with the picture, and ones inside a removed stretch are dropped 
   vs edl set work/edl.json all grade=warm       every shot; `--edl` sets top-level keys instead
   vs edl snapshot work/edl.json -m "hand edit: new texts"   record a version after editing the JSON by hand
   vs edl history | undo | redo | checkout <v> | diff [<v>] work/edl.json
+  vs edl ids work/edl.json                       give every shot, text, overlay and sfx a stable id (merge needs them)
+  vs edl merge work/edl.json --base <v|file> --person <file>   three-way merge: the person's edits (timeline page,
+                                                 a hand edit) with the agent's since the base; field by field, the
+                                                 person wins a conflict; recorded as a new version (undo-able)
 """
 import argparse
 import copy
@@ -584,6 +588,11 @@ def main():
     p("redo")
     p("checkout").add_argument("v")
     p("diff").add_argument("v", nargs="?")
+    p("ids")
+    sp = p("merge")
+    sp.add_argument("--base", required=True, help="the version both started from: vN (vs edl history) or a file")
+    sp.add_argument("--person", required=True, help="the person's edited EDL")
+    sp.add_argument("--dry-run", action="store_true", help="print the conflicts, change nothing")
     args = ap.parse_args()
     if args.cmd == "set" and args.edl_level and args.target and "=" in args.target:
         args.pairs.insert(0, args.target)
@@ -625,6 +634,35 @@ def main():
         st, _ = hist_state(path)
         print(f"v{st['versions'][st['head']]['v']}: recorded" if args.message == "snapshot"
               else f"v{snapshot(path, edl, args.message)}: {args.message}")
+        return
+    if args.cmd == "ids":
+        import editmerge
+        n = editmerge.assign_ids(edl)
+        commit(path, edl, f"ids for {n} unit(s)") if n else None
+        print(f"{n} id(s) added" if n else "every unit already has an id")
+        return
+    if args.cmd == "merge":
+        import editmerge
+        b = str(args.base)
+        if b.lstrip("v").isdigit() and not Path(b).exists():
+            st, d = hist_state(path)
+            want = int(b.lstrip("v"))
+            if not any(v["v"] == want for v in st["versions"]):
+                die(f"no version v{want} (vs edl history)")
+            base = load_json(hist_dir(path) / f"{want:04d}.json")
+        else:
+            base = load_json(b)
+        merged, conflicts = editmerge.merge(base, edl, load_json(args.person))
+        for c in conflicts:
+            print(f"  conflict: {c}")
+        if args.dry_run:
+            print(f"{len(conflicts)} conflict(s); nothing changed (--dry-run)")
+            return
+        edl.clear()
+        edl.update(merged)
+        commit(path, edl, f"merge person's edits from {Path(args.person).name}"
+                          + (f" ({len(conflicts)} conflict(s), person's kept)" if conflicts else ""))
+        print(f"merged: {len(edl.get('segments', []))} shots, {len(conflicts)} conflict(s)")
         return
     fn = {"trim": cmd_trim, "split": cmd_split, "delete": cmd_delete, "cut": cmd_cut, "move": cmd_move,
           "insert": cmd_insert, "set": cmd_set}[args.cmd]

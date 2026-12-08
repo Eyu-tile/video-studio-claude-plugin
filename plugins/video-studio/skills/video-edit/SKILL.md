@@ -172,6 +172,20 @@ the review page. Every time a task finishes: offer the review page and social po
 "Present it in a Frame.io-style review page?" and "Post it to social media?"). Nothing is posted without the
 person approving the exact post plan.
 
+## Power tools (3.2)
+- **Retakes first** on talking heads: `vs retakes work/transcript.json` lists repeated lines and false starts and
+  keeps the last complete take. Groups flagged DIFFERS (a number, a negation or a name changed between takes) are
+  never cut automatically: ask which take is right. `--apply work/edl.json -o work/edl.retakes.json` cuts the rest.
+- **Podcasts and interviews to vertical**: `vs reframe work/edl.json --aspect 9:16 -o work/edl.v.json` frames
+  whoever is speaking (mouth movement per face) and makes a split-screen while two talk; no switch faster than
+  `--hold` seconds. Needs OpenCV (`vs setup --ai`).
+- **Follow an object**: `vs follow work/edl.json --seg 3 --box x,y,w,h --at 12.4 --punch` (the crop follows it) or
+  `--overlay 0` (pin a callout to it). Read the printed drift: over 5 % means pick a clearer frame or tighter box.
+- **The person edited too?** `vs edl merge work/edl.json --base vN --person their.json` merges field by field; the
+  person wins a conflict, every conflict is listed, `vs edl undo` reverts the merge. Run `vs edl ids` once early
+  so shots keep stable ids.
+- **Speed**: drafts use a hardware encoder when one works (`vs encoders`); finals stay on x264 unless `--hw auto`.
+
 ## Hard rules
 1. Never cut inside a word (QA FAIL blocks delivery).
 2. Never alter a person's voice, face or words with AI unless explicitly asked.

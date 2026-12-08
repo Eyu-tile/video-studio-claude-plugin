@@ -149,6 +149,8 @@ def main():
     ap.add_argument("--windows", type=int, default=6)
     ap.add_argument("--threshold", type=float, default=0.3, help="cut detection sensitivity (ffmpeg scene score)")
     ap.add_argument("--edl", help="the draft's EDL: use its exact cut times instead of detecting them")
+    ap.add_argument("--lut", help="also fit a .cube LUT that gives the draft the reference's colour (8 frames each)")
+    ap.add_argument("--strength", type=float, default=0.8, help="how far --lut moves the colour (0..1)")
     a = ap.parse_args()
     need("ffmpeg")
     for p in (a.reference, a.draft):
@@ -174,6 +176,11 @@ def main():
         print(f"  {'!' if s == 'major' else '-'} [{ar}] {m}")
     if not notes:
         print("  no clear gaps on these measures")
+    if a.lut:
+        import ai
+        before, after = ai.fit_lut(a.reference, a.draft, a.lut, frames=8, strength=a.strength)
+        print(f"colour: LUT -> {a.lut} (mean colour distance {before:.3f} -> {after:.3f}). Put \"lut\": \"{a.lut}\" "
+              f"in the EDL (top level for the whole edit) and re-render; then re-run vs match")
     print(f"details -> {a.out}")
 
 

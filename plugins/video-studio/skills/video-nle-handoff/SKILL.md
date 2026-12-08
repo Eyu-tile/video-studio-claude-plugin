@@ -25,3 +25,9 @@ Verify the repo is maintained and read its README before installing.
 
 With an MCP connected: build the timeline from `edl.json` (one clip per segment, in order), add
 markers for every graphic/caption note, and leave colour and audio mix to the editor unless asked.
+
+More formats (3.2): `vs export work/edl.json -o out/rough_cut --formats edl,fcpxml,xml,otio,capcut`.
+`xml` is Premiere/Resolve XML (xmeml v4: Premiere imports it directly), `otio` OpenTimelineIO (Resolve 18+, Nuke
+Studio, Hiero), `capcut` a CapCut draft folder (`out/rough_cut_capcut/`): copy it into CapCut's drafts folder and it
+opens as a project with the clips, speeds and music bed (captions and texts are not carried over). Every format puts
+each cut on a whole frame, so clips back to back share it.

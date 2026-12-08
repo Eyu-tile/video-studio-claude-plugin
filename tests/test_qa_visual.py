@@ -105,6 +105,19 @@ class QaVisualTest(unittest.TestCase):
         self.assertEqual(p.returncode, 0)
         self.assertIn("WARN  shot 2: b-roll 1.00s", p.stdout)
 
+    def test_repeat_warning_only_for_nearby_footage(self):
+        r = self.raw
+        long = r / "long.mp4"
+        ff("-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d=50", "-c:v", "libx264", "-pix_fmt", "yuv420p", long)
+        edl, video = self.render("parts", [
+            {"src": str(r / "moving_a.mp4"), "start": 0, "end": 2},
+            {"src": str(long), "start": 1, "end": 3, "mute": True},
+            {"src": str(long), "start": 40, "end": 42, "mute": True},   # another part of the film: fine
+            {"src": str(long), "start": 4, "end": 6, "mute": True}])    # right next to shot 2: a repeat
+        p = self.vs("qa", "visual", edl, "--video", video, "-o", self.tmp / "qa_parts", ok=False)
+        self.assertNotIn("shot 3: long.mp4 also used", p.stdout)
+        self.assertIn("shot 4: long.mp4 also used as b-roll in shot 2", p.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
