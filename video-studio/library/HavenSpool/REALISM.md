@@ -38,6 +38,22 @@ Lines that recur in the approved prompts:
   brisk and flows from one action into the next; the woman is mid-action from the first frame.
 - A real woman's clip as `@Video1` for body language only ("ignore its person, face, top, room, light and framing").
 
+## What the live ads look like (Meta Ad Library)
+Haven & Spool's page has about 1,100 video ads on Meta (Sept–Dec 2026). The first verified 58 unique creatives
+(2026-12-10) are frame-checked; the rest are still being pulled.
+- **Most of them are a woman talking to her own camera:** arm's length or phone propped, mid-sentence from the first
+  frame, captions burned in. 35–55, ordinary and pleasant. Hoodie and beanie, towel turban (GRWM), apron in her kitchen,
+  bathrobe, tank top. Bedroom, bathroom, kitchen, living room.
+- **Light** is whatever the room has: window daylight or a soft lamp. Never golden-hour glow, never harsh.
+- **Long runners** (live since 24 Sept): the "3 mistakes buying castor oil" mashup (product b-roll + towel-turban
+  GRWM woman), "Fifty-one? You're lying" (talking head in a beanie), "Less puffy everywhere" (a woman demonstrating
+  the three spots in her living room).
+- **Mashups**: many different women, 1–2 s each, cut to one voiceover; product in hand in real rooms; oil on the
+  roller close to the lens.
+- **Proof shots**: skin-tag Day 1 → Day 4 on real-looking skin; 3D mechanism animation; a doctor or a man as presenter
+  in a few.
+- Product shots are hands holding the real bottle on a counter or by a window, never floating or glossy.
+
 ## Recipe
 1. Start frame: a still in plain daylight (or lamp light at night), a pleasant ordinary woman, real healthy skin,
    selfie framing, the real product photos as references.
