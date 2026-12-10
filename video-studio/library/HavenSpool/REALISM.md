@@ -64,6 +64,11 @@ was tried, not what won:
 - The real-person ones match the live ads: a woman in a tank top or beanie talking to her phone in her own room,
   plain window light, captions. The AI clips that pass for real do the same: a woman in a knit sweater by a window
   holding the bottle, older women with real lines and no retouching filmed as a selfie.
+- Round 3 (84 unique in all): the longest stopped ads (4–5 min) are one woman answering a viewer's comment, with the
+  comment sticker on screen. Beanie or head wrap, zip hoodie, a plain wall behind her, rolling the oil on her neck
+  while she talks. The short ones are a 12 s GRWM (spa headband, tank top, "thyroid, brows, under your eyes")
+  and belly-wrap mashups that mix a real woman in her bedroom with 3D gut close-ups.
+- The page also carries a few ads for another brand ("Koji", a collagen night mask). Leave those out.
 
 ## Recipe
 1. Start frame: a still in plain daylight (or lamp light at night), a pleasant ordinary woman, real healthy skin,
