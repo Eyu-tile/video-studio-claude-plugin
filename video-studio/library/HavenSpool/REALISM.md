@@ -39,7 +39,7 @@ Lines that recur in the approved prompts:
 - A real woman's clip as `@Video1` for body language only ("ignore its person, face, top, room, light and framing").
 
 ## What the live ads look like (Meta Ad Library)
-Haven & Spool's page has about 1,100 video ads on Meta (Sept–Dec 2026). The first verified 58 unique creatives
+Haven & Spool's page has about 1,100 video ads on Meta (Sept–Dec 2026). The first verified 58 live unique creatives
 (2026-12-10) are frame-checked; the rest are still being pulled.
 - **Most of them are a woman talking to her own camera:** arm's length or phone propped, mid-sentence from the first
   frame, captions burned in. 35–55, ordinary and pleasant. Hoodie and beanie, towel turban (GRWM), apron in her kitchen,
@@ -53,6 +53,17 @@ Haven & Spool's page has about 1,100 video ads on Meta (Sept–Dec 2026). The fi
 - **Proof shots**: skin-tag Day 1 → Day 4 on real-looking skin; 3D mechanism animation; a doctor or a man as presenter
   in a few.
 - Product shots are hands holding the real bottle on a counter or by a window, never floating or glossy.
+
+**Stopped ads (round 2, 19 more creatives, 77 unique in all).** These ran and were switched off, so they show what
+was tried, not what won:
+- Angles beyond depuff: skin tags (neck, underarm; "no cutting, no burning"), castor-oil belly packs ("night one →
+  morning three"), wrinkles with age labels ("Age: 60" on real older faces), a man using it on brows and hairline,
+  store-shelf comparisons ("I was wrong buying the cheap one"), 50%-off and "ends today" sale cards.
+- Styles that were stopped: long Pixar-style 3D cartoon stories (2.5–8 min), a cartoon skeleton explaining skin
+  tags, glowing-organ "drainage" AI, a whiteboard professor (3.5 min). Treat these as tests, not the house look.
+- The real-person ones match the live ads: a woman in a tank top or beanie talking to her phone in her own room,
+  plain window light, captions. The AI clips that pass for real do the same: a woman in a knit sweater by a window
+  holding the bottle, older women with real lines and no retouching filmed as a selfie.
 
 ## Recipe
 1. Start frame: a still in plain daylight (or lamp light at night), a pleasant ordinary woman, real healthy skin,
