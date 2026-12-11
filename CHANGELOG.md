@@ -45,6 +45,18 @@ up the tools. It also works in Codex as well as Claude Code, and runs per brand:
   session (Claude Code resumes the exact conversation).
 - Skill `brand-studio`: "new ad for Acme" in any chat starts the ad in its own session instead of mixing it in.
 
+### Fixed (end-to-end reviews before release)
+- Multicam: renders no longer fail when the cameras carry their own sound, and `vs multicam` never cuts to a camera before it started recording.
+- `dissolve` is now a smooth cross-dissolve (it was ffmpeg's pixel dither). Cached render chunks re-render once (render version 2.5.1).
+- `--preview` keeps pixel-sized overlays (logos, `vs follow --overlay` callouts) where the final render puts them.
+- Keyframed pans with a zoom can reach the edges of a wider shot, so `vs follow --punch` keeps the subject in a 9:16 cut of 16:9 footage.
+- Lower thirds sit above burned-in captions instead of on top of them.
+- CJK captions no longer put a space between every word.
+- `vs retakes`: a false start no longer blocks every retake from being cut.
+- CMX3600 and FCPXML exports follow speed changes, ramps and transitions, and write 29.97 fps correctly.
+- `vs thumbs -o <folder>` works as `vs help` shows; `vs convert` explains a silent source instead of "Invalid argument"; `vs new` keeps `&` in project names.
+- Plus fixes from the install, ads, skills and client-delivery reviews: installers, licence prompts, brand kits, delivery, Frame.io, notes, timeline and review pages, translations and social exports.
+
 ## 3.2.0 - 2026-12-08
 
 Faster renders, cleaner talking heads, vertical podcasts, safer ad numbers, more handoffs, and a QA that looks at

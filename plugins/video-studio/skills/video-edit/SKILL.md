@@ -179,8 +179,9 @@ person approving the exact post plan.
 - **Podcasts and interviews to vertical**: `vs reframe work/edl.json --aspect 9:16 -o work/edl.v.json` frames
   whoever is speaking (mouth movement per face) and makes a split-screen while two talk; no switch faster than
   `--hold` seconds. Needs OpenCV (`vs setup --ai`).
-- **Follow an object**: `vs follow work/edl.json --seg 3 --box x,y,w,h --at 12.4 --punch` (the crop follows it) or
-  `--overlay 0` (pin a callout to it). Read the printed drift: over 5 % means pick a clearer frame or tighter box.
+- **Follow an object**: `vs follow work/edl.json --seg 3 --box x,y,w,h --at 12.4 --punch --preset reels` (the crop
+  follows it; pass the same `--aspect`/`--preset` the render will use, or the subject drifts off-centre in a
+  vertical cut) or `--overlay 0` (pin a callout to it). Read the printed drift: over 5 % means pick a clearer frame or tighter box.
 - **The person edited too?** `vs edl merge work/edl.json --base vN --person their.json` merges field by field; the
   person wins a conflict, every conflict is listed, `vs edl undo` reverts the merge. Run `vs edl ids` once early
   so shots keep stable ids.

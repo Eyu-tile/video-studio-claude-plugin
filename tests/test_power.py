@@ -101,6 +101,24 @@ class RetakesTest(Base):
         self.assertEqual(g[1]["cut"], [])
         self.assertTrue(g[2]["takes"][g[2]["keep"]]["text"].endswith("really fast."))
 
+    def test_false_start_is_compared_with_the_same_opening_only(self):
+        # a false start, then the full line (with a "no" after the false start stopped) twice: the missing "no" is
+        # not a difference; a false start with another number is
+        lines = ["Proof that the car", "Proof that the car delivers as no other car can.",
+                 "Proof that the car delivers as no other car can.", "This month we sold 20",
+                 "This month we sold 30 cars in May."]
+        words, t = [], 0.0
+        for text in lines:
+            for w in text.split():
+                words.append({"w": w, "s": round(t, 2), "e": round(t + 0.3, 2)})
+                t += 0.35
+            t += 0.9
+        g = json.loads(self.vs("retakes", self.edl("fs", {"duration": t, "words": words}), "--json").stdout)["groups"]
+        self.assertEqual(len(g), 2)
+        self.assertEqual(g[0]["differs"], [])
+        self.assertEqual(len(g[0]["cut"]), 2)
+        self.assertEqual(g[1]["differs"], ["numbers"])
+
     def test_apply_cuts_earlier_takes_from_the_edl(self):
         tx, dur = self.transcript()
         full = self.edl("full", {"source": str(self.clip), "segments": [{"start": 0, "end": dur}]})
@@ -175,6 +193,39 @@ class CaptionsAudioTest(Base):
         self.assertIn("20 percent", " | ".join(cards))
         self.assertFalse(any(c.endswith("20") for c in cards))
         self.assertAlmostEqual(captions.text_units("\u4f60\u597d"), 5.2)
+
+    def test_lower_third_sits_above_burned_in_captions(self):
+        # with a platform preset both used to be pushed to the same safe-zone line: the name sat on the captions
+        words = [{"w": w, "s": i * 0.3, "e": i * 0.3 + 0.25} for i, w in enumerate("one two three four".split())]
+        tx = self.edl("lt_tx", {"source": str(self.clip), "words": words})
+        e = self.edl("lt_edl", {"source": str(self.clip), "segments": [{"start": 0, "end": 2}],
+                                "texts": [{"text": "Jane Doe", "start": 0, "end": 2, "pos": "lower-third"}]})
+        self.vs("captions", tx, e, "-o", self.tmp / "lt_caps", "--style", "bold-pop", "--preset", "reels")
+        self.vs("render", e, "-o", self.tmp / "lt.mp4", "--preset", "reels", "--preview", "--captions",
+                self.tmp / "lt_caps.ass", "--since", "none")
+
+        def style(path, name):
+            line = next(x for x in path.read_text().splitlines() if x.startswith(f"Style: {name},"))
+            f = line.split(",")
+            return float(f[2]), float(f[21]), float(next(x for x in path.read_text().splitlines()
+                                                          if x.startswith("PlayResY:")).split(":")[1])
+        size, mv, h = style(self.tmp / "lt_caps.ass", "Cap")
+        _, tmv, th = style(self.tmp / "lt.texts.ass", "T0")
+        self.assertGreater(tmv / th, (mv + 2 * size) / h)
+
+    def test_cjk_captions_have_no_spaces_between_words(self):
+        # Whisper gives Chinese/Japanese words without spaces; a caption must not put "\u6211 \u4eec \u53bb" on screen
+        toks = ["\u6211\u4eec", "\u4eca\u5929", "\u4e70\u4e86", "iPhone", "15", "\u3002", "Ok", "go"]
+        words = [{"w": w, "s": i * 0.3, "e": i * 0.3 + 0.25} for i, w in enumerate(toks)]
+        tx = self.edl("zh_tx", {"source": str(self.clip), "words": words})
+        e = self.edl("zh_edl", {"source": str(self.clip), "segments": [{"start": 0, "end": 3}]})
+        for style in ("clean", "bold-pop", "karaoke", "highlight", "rise"):
+            self.vs("captions", tx, e, "-o", self.tmp / f"zh_{style}", "--style", style, "--max-words", "8")
+        srt = (self.tmp / "zh_clean.srt").read_text()
+        self.assertIn("\u6211\u4eec\u4eca\u5929\u4e70\u4e86iPhone 15\u3002Ok go", srt)
+        ass = (self.tmp / "zh_rise.ass").read_text()
+        self.assertNotIn("}\u6211\u4eec {", ass)
+        self.assertIn("}iPhone {", ass)
 
     def test_word_ducking_dips_music_only_while_words_are_spoken(self):
         v = self.tmp / "v.mp4"
@@ -323,6 +374,71 @@ class ExportTest(Base):
                          segs[1]["target_timerange"]["start"])
         self.assertEqual(segs[1]["speed"], 2.0)
         self.assertTrue((out.parent / "cut_capcut" / "draft_meta_info.json").exists())
+
+    def test_cmx_and_fcpxml_follow_speed_changes(self):
+        # a 2x shot is half as long on the timeline: the clips after it must land where the render has them
+        import xml.dom.minidom
+        e = self.edl("exs", {"segments": [{"src": str(self.clip), "start": 0, "end": 2.0, "speed": 2.0},
+                                          {"src": str(self.clip), "start": 2.0, "end": 3.0}]})
+        out = self.tmp / "exs" / "cut"
+        self.vs("export", e, "-o", out, "--formats", "edl,fcpxml")
+        cmx = out.with_suffix(".edl").read_text().splitlines()
+        ev = [x.split() for x in cmx if x[:3].isdigit()]
+        self.assertEqual(ev[0][4:8], ["00:00:00:00", "00:00:02:00", "00:00:00:00", "00:00:01:00"])  # 25 fps
+        self.assertEqual(ev[1][6:8], ["00:00:01:00", "00:00:02:00"])
+        self.assertIn("M2   AX01", "\n".join(cmx))
+        clips = xml.dom.minidom.parse(str(out.with_suffix(".fcpxml"))).getElementsByTagName("asset-clip")
+        self.assertEqual(clips[0].getAttribute("duration"), "2500/2500s")
+        self.assertEqual(clips[1].getAttribute("offset"), "2500/2500s")
+        self.assertTrue(clips[0].getElementsByTagName("timeMap"))
+
+
+class MulticamTest(Base):
+    def test_a_camera_that_rolled_late_is_never_cut_before_it_starts(self):
+        camb, mica, micb = self.tmp / "camB.mp4", self.tmp / "micA.wav", self.tmp / "micB.wav"
+        ff("-f", "lavfi", "-i", "testsrc2=s=320x240:r=25:d=3", "-f", "lavfi", "-i", "sine=f=300:d=3", "-shortest",
+           "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", camb)
+        # speaker B talks first (0-2 s), speaker A after; camera B only started at 1.0 s
+        ff("-f", "lavfi", "-i", "aevalsrc='if(lt(t,2),0.5*sin(2*PI*200*t),0.001*sin(2*PI*200*t))':d=4:s=16000", micb)
+        ff("-f", "lavfi", "-i", "aevalsrc='if(lt(t,2),0.001*sin(2*PI*200*t),0.5*sin(2*PI*200*t))':d=4:s=16000", mica)
+        sync = self.edl("mc_sync", {"files": {str(self.clip): {"offset": 0.0}, str(camb): {"offset": 1.0},
+                                              str(mica): {"offset": 0.0}, str(micb): {"offset": 0.0}}})
+        out = self.tmp / "mc.json"
+        self.vs("multicam", "--sync", sync, "--angle", f"{self.clip}={mica}", "--angle", f"{camb}={micb}",
+                "--mix", self.clip, "--end", 4, "--min-shot", 0.5, "-o", out)
+        segs = json.loads(out.read_text())["segments"]
+        self.assertTrue(all(s["start"] >= 0 for s in segs), segs)
+        self.assertEqual(segs[0]["src"], str(self.clip))           # A covers 0-1 s while B was not rolling
+        self.assertTrue(any(s["src"] == str(camb) for s in segs))   # then B, while B speaks
+        self.assertEqual(self.vs("edl", "lint", out).returncode, 0)
+
+
+class NewProjectTest(Base):
+    def test_project_name_with_ampersand_or_slash(self):
+        name = "R&D promo"
+        self.vs("new", name)
+        md = self.tmp / "video-studio" / "projects" / name / "project.md"
+        self.assertEqual(md.read_text().splitlines()[0], f"# Project: {name}")
+        # a slash would make a nested folder: refused with a usage line, nothing half-made
+        p = self.vs("new", "client/ad 1", ok=False)
+        self.assertEqual(p.returncode, 2)
+        self.assertFalse((self.tmp / "video-studio" / "projects" / "client").exists())
+
+
+class ThumbsTest(Base):
+    def test_titled_thumbnail_into_a_folder(self):
+        # `vs help` shows `thumbs <video> -o work/thumbs [--at 12.4 --title ...]`: a folder, not a .jpg
+        self.vs("thumbs", self.clip, "-o", self.tmp / "th", "--at", "1", "--title", "Hi", "--size", "320x180")
+        self.assertTrue((self.tmp / "th" / "thumb.jpg").stat().st_size > 1000)
+
+
+class ConvertTest(Base):
+    def test_audio_only_from_a_silent_video_says_why(self):
+        mute = self.tmp / "mute.mp4"
+        ff("-f", "lavfi", "-i", "testsrc2=s=160x120:r=25:d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", mute)
+        p = self.vs("convert", mute, "-o", self.tmp / "mute.mp3", ok=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("no audio track", p.stderr)
 
 
 class MergeTest(Base):

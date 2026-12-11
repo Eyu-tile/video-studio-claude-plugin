@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from vs_common import die, fmt_ts, load_json, need_numpy, save_json  # noqa: E402
+from vs_common import die, fmt_ts, load_json, need_numpy, probe, save_json  # noqa: E402
 
 RATE = 10  # loudness frames per second
 
@@ -94,6 +94,14 @@ def main():
     shots.append((cur, since, n))
 
     keeps = [tuple(float(x) for x in k.split("-")) for k in args.keep] if args.keep else [(args.start, args.end)]
+    # Each camera only covers its own stretch of the reference timeline (one rolled late, one stopped early): a shot
+    # outside it goes to the wide, else to another angle that was rolling.
+    videos = list(dict.fromkeys(([args.wide] if args.wide else []) + [v for v, _ in angles]))
+    span = {v: (off(v), off(v) + probe(v)["duration"]) for v in videos}
+
+    def rolling(v, a, b):
+        return span[v][0] <= a + 0.001 and b <= span[v][1] + 0.001
+
     segs = []
     for k0, k1 in keeps:
         for who, a, b in shots:
@@ -101,8 +109,17 @@ def main():
             if t1 - t0 < 0.2:
                 continue
             vid = args.wide if who == -1 else angles[who][0]
-            segs.append({"src": vid, "start": round(t0 - off(vid), 3), "end": round(t1 - off(vid), 3),
-                         "ref": [round(t0, 3), round(t1, 3)], "note": "wide" if who == -1 else f"speaker {who}"})
+            cuts = sorted({t0, t1, *(x for x in span[vid] if t0 < x < t1)})
+            for p0, p1 in zip(cuts, cuts[1:]):
+                v = vid if rolling(vid, p0, p1) else next((x for x in videos if rolling(x, p0, p1)), None)
+                if v is None:
+                    die(f"no camera was rolling at {p0:.2f}-{p1:.2f}s (reference time): narrow --start/--end or --keep")
+                note = "wide" if v == args.wide else f"speaker {next(i for i, (x, _) in enumerate(angles) if x == v)}"
+                if segs and segs[-1]["src"] == v and abs(segs[-1]["ref"][1] - p0) < 0.001:
+                    segs[-1]["end"], segs[-1]["ref"][1] = round(p1 - off(v), 3), round(p1, 3)
+                    continue
+                segs.append({"src": v, "start": round(p0 - off(v), 3), "end": round(p1 - off(v), 3),
+                             "ref": [round(p0, 3), round(p1, 3)], "note": note})
     # Audio follows the cuts: each segment plays the mix at its own reference time.
     edl = {"version": 2, "segments": segs,
            "audio_track": {"src": args.mix, "offset": round(-off(args.mix), 3), "follow": True},

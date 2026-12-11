@@ -89,7 +89,7 @@ add-on named after them (see [ADDONS.md](ADDONS.md)); everything else is core an
 | `vs encoders [--refresh]` | hardware encoders that work here; vs render --hw auto\|on\|off (auto for --preview), software fallback |
 | `vs edl show\|at\|lint\|trim\|split\|cut\|delete\|move\|insert\|set\|undo\|redo\|history\|diff\|ids\|merge <edl>` | small edits with version history |
 | `vs edl merge <edl> --base v3 --person their.json` | three-way merge of the person's and the agent's edits (person wins conflicts) |
-| `vs follow <edl> --seg 3 --box x,y,w,h --at 12.4 --punch \| --overlay 0 -o e.json` | track an object: crop follows it, or pin an overlay to it |
+| `vs follow <edl> --seg 3 --box x,y,w,h --at 12.4 --punch --preset reels \| --overlay 0 -o e.json` | crop follows an object (give the render's aspect), or pin an overlay |
 | `vs offer check work/offer.json \| apply work/offer.json <edl> -o e.json` | price drops, codes, countdowns, end cards: every number computed |
 | `vs hf render [hyperframes render args] \| hf workers` | HyperFrames renders with the right number of Chrome workers, retried on failure |
 | `vs review <edl> [--preset reels --captions c.ass --transcript t.json]` | lint + preview render + QA + images -> work/review/rNN/review.md |

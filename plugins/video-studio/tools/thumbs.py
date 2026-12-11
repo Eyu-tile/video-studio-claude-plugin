@@ -92,6 +92,8 @@ def main():
         print(f"{args.n} candidates -> {out}/cand_*.jpg, contact sheet {out}/candidates.png; best: {best or 'none usable'}")
         return
 
+    if Path(args.out).suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp"):   # -o work/thumbs: a folder
+        args.out = str(Path(args.out) / "thumb.jpg")
     W, H = (int(x) for x in args.size.lower().split("x"))
     vf = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}"
     with tempfile.TemporaryDirectory() as td:

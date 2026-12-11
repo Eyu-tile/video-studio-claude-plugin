@@ -85,6 +85,21 @@ def text_units(s):
                for ch in s)
 
 
+def _cjk(ch):
+    return "\u2e80" <= ch <= "\u9fff" or "\uff00" <= ch <= "\uffef"
+
+
+def seps(toks):
+    """What goes before each word: nothing next to Chinese/Japanese characters (written without spaces), else a space."""
+    return [""] + ["" if _cjk((a.strip() or " ")[-1]) or _cjk((b.strip() or " ")[0]) else " "
+                   for a, b in zip(toks, toks[1:])]
+
+
+def join(parts, toks):
+    """Join formatted words (`parts`, e.g. with ASS tags) with the spacing their plain words (`toks`) need."""
+    return "".join(sp + p for sp, p in zip(seps(toks), parts))
+
+
 def _number(w):
     t = w.strip().strip(".,!?;:")
     return any(ch.isdigit() for ch in t) or t.startswith(("$", "€", "£"))
@@ -98,7 +113,7 @@ def chunk(words, max_words, max_chars, pause=0.4):
     for i, w in enumerate(words):
         if cur:
             gap = w["s"] - cur[-1]["e"]
-            text_len = text_units(" ".join(x["w"] for x in cur + [w]))
+            text_len = text_units(join([x["w"] for x in cur + [w]], [x["w"] for x in cur + [w]]))
             full = len(cur) >= max_words or text_len > max_chars
             glue = _number(cur[-1]["w"]) and w["w"].strip().strip(".,!?;:").lower() in UNITS
             quoted = in_quote and text_len <= max_chars * 1.5
@@ -205,24 +220,24 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         end = max(end, min(start + min_on, nxt))
         end = min(end, start + 7.0)                            # and never more than 7 s
         toks = [(w["w"].upper() if upper else w["w"]).replace("{", "(").replace("}", ")") for w in c]
-        srt.append(f"{len(srt) + 1}\n{srt_ts(start)} --> {srt_ts(end)}\n{' '.join(t.strip() for t in toks)}\n")
+        srt.append(f"{len(srt) + 1}\n{srt_ts(start)} --> {srt_ts(end)}\n{join([t.strip() for t in toks], toks)}\n")
         if args.style == "bold-pop":
             for k, w in enumerate(c):
                 ws = w["s"] if k else start
                 we = c[k + 1]["s"] if k + 1 < len(c) else end
-                line = " ".join(
+                line = join([
                     (f"{{\\c{acc}\\fscx108\\fscy108}}{t}{{\\c{txt}\\fscx100\\fscy100}}" if j == k else t)
-                    for j, t in enumerate(toks))
+                    for j, t in enumerate(toks)], toks)
                 pop = "{\\fad(40,0)}" if k == 0 else ""
                 events.append(f"Dialogue: 0,{ass_ts(ws)},{ass_ts(we)},Cap,,0,0,0,,{pop}{line}")
         elif args.style == "karaoke":
             # Words fill from text colour to accent as they are spoken (\\kf = smooth fill, centiseconds).
-            parts, t = [], start
-            for w, tok in zip(c, toks):
+            parts, t, after = [], start, seps(toks)[1:] + [""]
+            for w, tok, sp in zip(c, toks, after):
                 lead = max(w["s"] - t, 0)
                 if lead > 0.01:
                     parts.append(f"{{\\k{int(lead * 100)}}}")
-                parts.append(f"{{\\kf{max(int((w['e'] - max(w['s'], t)) * 100), 1)}}}{tok} ")
+                parts.append(f"{{\\kf{max(int((w['e'] - max(w['s'], t)) * 100), 1)}}}{tok}{sp}")
                 t = max(w["e"], t)
             events.append(f"Dialogue: 0,{ass_ts(start)},{ass_ts(end)},Cap,,0,0,0,,{''.join(parts).rstrip()}")
         elif args.style in ("highlight", "glow"):
@@ -235,15 +250,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 if args.style == "highlight":
                     on = f"{{\\c{dark}\\3c{acc}\\bord{hl}\\fscx106\\fscy106}}"
                     off = f"{{\\c{txt}\\3c{ass_color('#000000')}\\bord{outline}\\fscx100\\fscy100}}"
-                    line = " ".join(f"{on}{t}{off}" if j == k else t for j, t in enumerate(toks))
+                    line = join([f"{on}{t}{off}" if j == k else t for j, t in enumerate(toks)], toks)
                     events.append(f"Dialogue: 0,{ass_ts(ws)},{ass_ts(we)},Cap,,0,0,0,,{pop}{line}")
                     continue
                 # glow: a blurred accent halo on a layer below (every other word invisible there), crisp text above
                 hide, show = "{\\alpha&HFF&}", "{\\alpha&H00&}"
-                halo = " ".join(f"{show}{{\\1a&HFF&\\3c{acc}\\bord{hl}\\blur{max(size // 6, 6)}}}{t}{hide}" if j == k
-                                else t for j, t in enumerate(toks))
+                halo = join([f"{show}{{\\1a&HFF&\\3c{acc}\\bord{hl}\\blur{max(size // 6, 6)}}}{t}{hide}" if j == k
+                             else t for j, t in enumerate(toks)], toks)
                 events.append(f"Dialogue: 0,{ass_ts(ws)},{ass_ts(we)},Cap,,0,0,0,,{pop}{hide}{halo}")
-                crisp = " ".join(f"{{\\c{acc}}}{t}{{\\c{txt}}}" if j == k else t for j, t in enumerate(toks))
+                crisp = join([f"{{\\c{acc}}}{t}{{\\c{txt}}}" if j == k else t for j, t in enumerate(toks)], toks)
                 events.append(f"Dialogue: 1,{ass_ts(ws)},{ass_ts(we)},Cap,,0,0,0,,{pop}{crisp}")
         elif args.style == "rise":
             # each word invisible and a little low until it is spoken, then fades and settles in 160 ms
@@ -251,9 +266,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             for w, tok in zip(c, toks):
                 t0 = max(int((w["s"] - start) * 1000), 0)
                 parts.append(f"{{\\alpha&HFF&\\fscy70\\t({t0},{t0 + 160},\\alpha&H00&\\fscy100)}}{tok}")
-            events.append(f"Dialogue: 0,{ass_ts(start)},{ass_ts(end)},Cap,,0,0,0,,{{\\fad(0,90)}}{' '.join(parts)}")
+            events.append(f"Dialogue: 0,{ass_ts(start)},{ass_ts(end)},Cap,,0,0,0,,{{\\fad(0,90)}}{join(parts, toks)}")
         else:
-            events.append(f"Dialogue: 0,{ass_ts(start)},{ass_ts(end)},Cap,,0,0,0,,{{\\fad(80,80)}}{' '.join(toks)}")
+            events.append(f"Dialogue: 0,{ass_ts(start)},{ass_ts(end)},Cap,,0,0,0,,{{\\fad(80,80)}}{join(toks, toks)}")
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

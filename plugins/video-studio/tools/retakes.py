@@ -120,8 +120,14 @@ def find_groups(words, window=45.0, min_sim=0.6, lookahead=6):
         complete = [m for m in members if END.search(words[sents[m][-1]]["w"].strip())
                     and len(toks[m]) >= 0.8 * max(len(toks[x]) for x in members)]
         keep = (complete or members)[-1]
-        f = [facts(words, sents[m]) for m in members if len(toks[m]) >= 3]
-        differs = sorted({k for k in ("numbers", "negation", "names") for x in f for y in f if x[k] != y[k]})
+        longest = max(len(toks[x]) for x in members)
+        full = [m for m in members if len(toks[m]) >= 3 and len(toks[m]) >= 0.8 * longest]
+        f = [facts(words, sents[m]) for m in full]
+        # an abandoned start only said the opening words: compare it with the same opening of the kept take
+        f_pairs = [(facts(words, sents[m]), facts(words, sents[keep][:len(sents[m])]))
+                   for m in members if m not in full and len(toks[m]) >= 2]
+        differs = sorted({k for k in ("numbers", "negation", "names")
+                          for x, y in [(x, y) for x in f for y in f] + f_pairs if x[k] != y[k]})
         takes = [{"sentence": m, "start": round(words[sents[m][0]]["s"], 3), "end": round(words[sents[m][-1]]["e"], 3),
                   "text": " ".join(words[i]["w"] for i in sents[m]),
                   "kind": "keep" if m == keep else next((why[(a, b)] for (a, b) in why if b == m or a == m), "retake")}

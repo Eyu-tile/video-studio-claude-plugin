@@ -72,11 +72,11 @@ from vs_common import (ASPECTS, GRADES, PRESETS, VOICE_ENHANCE, die, sfx_chain, 
                        is_image, kf_expr, load_json, need, probe, ramp_points, ramp_setpts, run, safe_zone, save_json,
                        timeline, file_sig)
 
-RENDER_VERSION = "2.5.0"  # part of the chunk cache key: bump when stage-1 output changes
+RENDER_VERSION = "2.5.1"  # part of the chunk cache key: bump when stage-1 output changes
 FADE = 0.025
 JL_FADE = 0.02
 AUTO_CHUNK_MIN = 180.0  # auto-chunk edits at least this long (seconds)
-XFADE = {"fade": "fade", "crossfade": "fade", "dissolve": "dissolve", "dip-black": "fadeblack",
+XFADE = {"fade": "fade", "crossfade": "fade", "dissolve": "fade", "dip-black": "fadeblack",
          "fadeblack": "fadeblack", "dip-white": "fadewhite", "fadewhite": "fadewhite",
          "wipeleft": "wipeleft", "wiperight": "wiperight", "wipeup": "wipeup", "wipedown": "wipedown",
          "slideleft": "slideleft", "slideright": "slideright", "slideup": "slideup", "slidedown": "slidedown",
@@ -121,7 +121,26 @@ def ass_ts(t):
     return f"{int(h)}:{int(m):02d}:{s:05.2f}"
 
 
-def write_texts_ass(texts, path, W, H, font, safe=None):
+def caption_band(path):
+    """Top of the burned-in captions (`vs captions` .ass, two lines), as a fraction of the height from the bottom;
+    0 if they are not at the bottom or the file is not one of ours."""
+    try:
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return 0.0
+    play = next((float(x.split(":", 1)[1]) for x in lines if x.startswith("PlayResY:")), 0) or 1080.0
+    for x in lines:
+        if x.startswith("Style: Cap,"):
+            f = x[len("Style: "):].split(",")
+            try:
+                size, align, mv = float(f[2]), int(f[18]), float(f[21])
+            except (IndexError, ValueError):
+                return 0.0
+            return (mv + 2.4 * size) / play if align in (1, 2, 3) else 0.0
+    return 0.0
+
+
+def write_texts_ass(texts, path, W, H, font, safe=None, captions_top=0.0):
     base = min(W, H)
     styles, events = [], []
     for i, t in enumerate(texts):
@@ -137,6 +156,8 @@ def write_texts_ass(texts, path, W, H, font, safe=None):
             elif align in (7, 8, 9):
                 mv = max(mv, safe["top"] + 0.02)
             ml, mr = max(ml, int(W * (safe["left"] + 0.02))), max(mr, int(W * (safe["right"] + 0.02)))
+        if captions_top and align in (1, 2, 3) and not t.get("ignore_safe"):
+            mv = max(mv, captions_top + 0.02)   # a lower third goes above the burned-in captions, not under them
         # BorderStyle 3 (opaque box): libass fills the box with OutlineColour, not BackColour
         edge = ass_color(box) if box else ass_color("#000000")
         styles.append(f"Style: T{i},{t.get('font', font)},{size},{col},{col},{edge},{back},"
@@ -301,9 +322,13 @@ def shot_video(ctx, gr, vlab, k, g):
         xx = kf_expr(kf["x"], tvar=tz) if "x" in kf else f"{fx}"
         yy = kf_expr(kf["y"], tvar=tz) if "y" in kf else f"{fy}"
         # The cover crop honours the focus point too, so a reframe (e.g. 9:16 source in a 4:5 frame) lands where
-        # `focus` says even when the zoom is small or 1.0; zoompan then pushes in around the same point.
+        # `focus` says even when the zoom is small or 1.0; zoompan then pushes in around the same point. Keyframed
+        # x / y move the cover crop as well: a pan across a 16:9 shot in a 9:16 frame reaches its edges.
+        tt = out_time_expr(g, "t")
+        cx = kf_expr(kf["x"], tvar=tt) if "x" in kf else f"{fx}"
+        cy = kf_expr(kf["y"], tvar=tt) if "y" in kf else f"{fy}"
         body = (f"fps={fps},scale={W * 2}:{H * 2}:force_original_aspect_ratio=increase,"
-                f"crop={W * 2}:{H * 2}:x='(iw-ow)*({fx})':y='(ih-oh)*({fy})',"
+                f"crop={W * 2}:{H * 2}:x='(iw-ow)*({cx})':y='(ih-oh)*({cy})',"
                 f"zoompan=z='max({zx},1)':x='(iw-iw/zoom)*({xx})':y='(ih-ih/zoom)*({yy})'"
                 f":d=1:s={W}x{H}:fps={fps}")
     elif "x" not in kf and "y" not in kf and z0 >= 1.0:
@@ -505,8 +530,8 @@ def build_shots(ctx, gr, groups, t0=0.0):
                 gr.f(f"[{vi}:v]trim=start={pad - m:.4f}:end={pad + b - a + 1.0 / ctx.fps:.4f}[pv{k}]")
             ctx.t_in[k] = pad
             vlab, alab = f"pv{k}", None
-            if aud and probe(src)["has_audio"] and vsrc == src and not (use_track and not follow) \
-                    and not g["seg"].get("mute"):
+            if aud and probe(src)["has_audio"] and vsrc == src and not use_track \
+                    and not g["seg"].get("mute"):   # an audio_track (plain or followed) replaces the shots' sound
                 gr.f(f"[{vi}:a]atrim=start={pad:.4f}:end={pad + b - a:.4f}[pa{k}]")
                 alab = f"pa{k}"
         if vid:
@@ -649,6 +674,18 @@ def finish_video(ctx, gr, vlab, ofmt, out):
              f":enable='between(t,{s},{e})'{ofmt}[bl{j}]")
         vlab = f"bl{j}"
 
+    pv = 0.5 if ctx.args.preview else 1.0   # --preview is half size: overlay pixel sizes and positions follow it
+
+    def px(v):
+        if pv == 1.0:
+            return v
+        try:
+            return float(v) * pv
+        except (TypeError, ValueError):   # an expression such as W-w-60: evaluate it in full-size pixels
+            import re
+            full = re.sub(r"\b(W|H|w|h|main_w|main_h|overlay_w|overlay_h)\b", lambda m: f"({m.group(0)}/{pv})", str(v))
+            return f"({full})*{pv}"
+
     for j, ov in enumerate(edl.get("overlays", [])):
         if not Path(ov["file"]).exists():
             die(f"overlay not found: {ov['file']}")
@@ -672,7 +709,7 @@ def finish_video(ctx, gr, vlab, ofmt, out):
             fx, fy = ov.get("focus", [0.5, 0.5])
             chain.append(f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}:(iw-{W})*{fx}:(ih-{H})*{fy}")
         elif "w" in ov:
-            chain.append(f"scale={int(ov['w'])}:-2")
+            chain.append(f"scale={max(int(float(ov['w']) * pv), 2)}:-2")
         chain.append("format=rgba")
         if "opacity" in ov:
             chain.append(f"colorchannelmixer=aa={float(ov['opacity'])}")
@@ -688,8 +725,9 @@ def finish_video(ctx, gr, vlab, ofmt, out):
         gr.f(f"[{oi}:v]" + ",".join(chain) + f"[o{j}]")
         kfo = ov.get("kf") or {}
         lt = f"(t-{s})"
-        x = f"'{kf_expr(kfo['x'], tvar=lt)}'" if "x" in kfo else ov.get("x", 0)
-        y = f"'{kf_expr(kfo['y'], tvar=lt)}'" if "y" in kfo else ov.get("y", 0)
+        kfo = {a: [[k[0], float(k[1]) * pv, *k[2:]] for k in kfo[a]] for a in ("x", "y") if a in kfo}
+        x = f"'{kf_expr(kfo['x'], tvar=lt)}'" if "x" in kfo else f"'{px(ov.get('x', 0))}'"
+        y = f"'{kf_expr(kfo['y'], tvar=lt)}'" if "y" in kfo else f"'{px(ov.get('y', 0))}'"
         gr.f(f"[{vlab}][o{j}]overlay=x={x}:y={y}:enable='between(t,{s},{e})':eof_action=pass{ofmt}[ov{j}]")
         vlab = f"ov{j}"
 
@@ -711,7 +749,8 @@ def finish_video(ctx, gr, vlab, ofmt, out):
         out.parent.mkdir(parents=True, exist_ok=True)
         aspect = ctx.args.aspect or PRESETS.get(ctx.args.preset, {}).get("aspect")
         write_texts_ass(edl["texts"], tpath, W, H, ctx.args.font,
-                        safe_zone(ctx.args.preset, aspect if aspect else ("9:16" if H > W else None)))
+                        safe_zone(ctx.args.preset, aspect if aspect else ("9:16" if H > W else None)),
+                        caption_band(ctx.args.captions) if ctx.args.captions else 0.0)
         gr.f(f"[{vlab}]subtitles='{esc_path(tpath)}'{fontsdir}[tv]")
         vlab = "tv"
     if ctx.args.captions:

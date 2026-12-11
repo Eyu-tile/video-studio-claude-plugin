@@ -105,6 +105,51 @@ class RenderTest(unittest.TestCase):
         self.assertAlmostEqual(self.dur(out), 4.5, delta=0.08)
         self.assertTrue(self.is_red(self.pixel(out, 2.6, 160, 90)))
 
+    def test_dissolve_is_a_smooth_cross_dissolve(self):
+        # an editor's "dissolve" blends the two shots; ffmpeg's own xfade "dissolve" is random pixel noise
+        ff("-f", "lavfi", "-i", f"color=c=blue:s=320x180:r={FPS}:d=3", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+           "raw/blue.mp4")
+        edl = {"segments": [{"src": "raw/b.mp4", "start": 0, "end": 2},
+                            {"src": "raw/blue.mp4", "start": 0, "end": 2,
+                             "transition_in": {"type": "dissolve", "dur": 1.0}}]}
+        out, _ = self.render(edl, "dissolve", "--no-loudnorm")
+        px = [self.pixel(out, 1.5, x, y) for x, y in ((40, 40), (160, 90), (280, 140), (90, 120), (230, 60))]
+        for rgb in px:   # every pixel half red, half blue at the middle of the dissolve
+            self.assertTrue(70 < rgb[0] < 190 and 70 < rgb[2] < 190, px)
+
+    def test_preview_keeps_pixel_overlays_where_the_final_puts_them(self):
+        ff("-f", "lavfi", "-i", "color=c=blue:s=40x40:d=1", "-frames:v", "1", "raw/sq.png")
+        edl = {"segments": [{"src": "raw/b.mp4", "start": 0, "end": 2}],
+               "overlays": [{"file": "raw/sq.png", "start": 0, "end": 2, "w": 80, "x": "W-w-20", "y": 40}]}
+        full, _ = self.render(edl, "ovfull", "--no-loudnorm")
+        prev, _ = self.render(edl, "ovprev", "--no-loudnorm", "--preview")
+        self.assertFalse(self.is_red(self.pixel(full, 1, 260, 80)))    # square at x 220-300, y 40-120
+        self.assertTrue(self.is_red(self.pixel(full, 1, 200, 80)))
+        self.assertFalse(self.is_red(self.pixel(prev, 1, 130, 40)))    # half size: x 110-150, y 20-60
+        self.assertTrue(self.is_red(self.pixel(prev, 1, 100, 40)))
+        self.assertTrue(self.is_red(self.pixel(prev, 1, 130, 75)))
+
+    def test_keyframed_pan_with_zoom_reaches_the_edge_of_a_wider_shot(self):
+        # a white box near the left edge of a 16:9 shot; a 9:16 push-in panned to x = 0 (as `vs follow --punch`
+        # writes it) must show it, not a pan inside the centre strip
+        ff("-f", "lavfi", "-i", f"color=c=black:s=320x180:r={FPS}:d=2", "-vf",
+           "drawbox=x=10:y=75:w=30:h=30:color=white:t=fill", "-c:v", "libx264", "-pix_fmt", "yuv420p", "raw/wide.mp4")
+        edl = {"segments": [{"src": "raw/wide.mp4", "start": 0, "end": 2,
+                             "kf": {"zoom": [[0, 1.2], [2, 1.2]], "x": [[0, 0], [2, 0]]}}]}
+        out, _ = self.render(edl, "panedge", "--no-loudnorm", "--aspect", "9:16", "--preview")
+        self.assertGreater(self.pixel(out, 1.0, 160, 480).mean(), 200)
+
+    def test_multicam_followed_mix_with_cameras_that_have_sound(self):
+        # `vs multicam` EDL: every camera has its own audio, the mix follows the cuts. The cameras' sound used to
+        # be trimmed into the graph and left unconnected, so ffmpeg refused the whole render.
+        edl = {"segments": [{"src": "raw/a.mp4", "start": 0, "end": 2, "ref": [0, 2]},
+                            {"src": "raw/b.mp4", "start": 2, "end": 4, "ref": [2, 4]}],
+               "audio_track": {"src": "raw/music.wav", "offset": 0, "follow": True}}
+        out, _ = self.render(edl, "mcfollow", "--no-loudnorm")
+        self.assertAlmostEqual(self.dur(out), 4.0, delta=0.08)
+        self.assertAlmostEqual(self.freq_at(out, 1.0), 220, delta=15)
+        self.assertAlmostEqual(self.freq_at(out, 3.0), 220, delta=15)
+
     def test_j_and_l_cuts(self):
         # A 0-2, then B with a 0.6 s J-cut lead; B has a 0.6 s L-cut tail into A again.
         edl = {"segments": [

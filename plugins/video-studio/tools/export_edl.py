@@ -54,36 +54,67 @@ def main():
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    # CMX3600
+    # The cuts on the render's own timeline (speed changes and ramps included, so every later clip lands where the
+    # render has it). Both formats here are cuts only: a transition becomes a cut where the incoming shot starts.
+    import nle_export
+    events = []
+    for src, s0, s1, r0, r1, sp, name, _m in nle_export._clips(edl, fps):
+        if events and events[-1]["r1"] > r0:
+            e = events[-1]
+            e["r1"] = r0
+            e["s1"] = e["s0"] + int(round((r0 - e["r0"]) * e["sp"]))
+        events.append({"src": src, "s0": s0, "s1": s1, "r0": r0, "r1": r1, "sp": sp, "name": name})
+    events = [e for e in events if e["r1"] > e["r0"]]
+
+    def tcf(f):
+        return tc(f / fr, fr)
+
+    # CMX3600 (a speed change is an M2 line: the clip's rate in frames per second)
     lines = [f"TITLE: {args.title}", "FCM: NON-DROP FRAME", ""]
-    rec = 0.0
-    for i, (src, a, b, _) in enumerate(segs, 1):
-        reel = f"AX{srcs.index(src) + 1:02d}"[:8]
-        lines.append(f"{i:03d}  {reel:<8} AA/V  C        {tc(a, fps)} {tc(b, fps)} {tc(rec, fps)} {tc(rec + b - a, fps)}")
-        lines.append(f"* FROM CLIP NAME: {Path(src).name}")
+    for i, e in enumerate(events, 1):
+        reel = f"AX{srcs.index(e['src']) + 1:02d}"[:8]
+        lines.append(f"{i:03d}  {reel:<8} AA/V  C        {tcf(e['s0'])} {tcf(e['s1'])} {tcf(e['r0'])} {tcf(e['r1'])}")
+        if abs(e["sp"] - 1.0) > 1e-6:
+            lines.append(f"M2   {reel:<8}       {e['sp'] * fr:05.1f}                {tcf(e['s0'])}")
+        lines.append(f"* FROM CLIP NAME: {Path(e['src']).name}")
         lines.append("")
-        rec += b - a
     if "edl" in formats:
         out.with_suffix(".edl").write_text("\n".join(lines), encoding="utf-8")
 
-    # FCPXML: rational times in frames/fps.
+    # FCPXML: rational times in frames of the timeline rate (29.97 is 1001/30000 s a frame).
+    ntsc = abs(fps - fr) > 0.01
+
+    def rf(f):
+        return f"{int(round(f)) * 1001}/{fr * 1000}s" if ntsc else f"{int(round(f)) * 100}/{fr * 100}s"
+
     def rt(t):
-        return f"{int(round(t * fr)) * 100}/{fr * 100}s"
+        return rf(t * fps)
 
     p0 = probes[srcs[0]]
-    res = [f'<format id="r0" name="FFVideoFormat{p0["height"]}p{fr}" frameDuration="100/{fr * 100}s" '
+    res = [f'<format id="r0" name="FFVideoFormat{p0["height"]}p{round(fps * 100) if ntsc else fr}" frameDuration="{rf(1)}" '
            f'width="{p0["width"]}" height="{p0["height"]}"/>']
     for k, s in enumerate(srcs, 1):
         uri = Path(s).resolve().as_uri()
         res.append(f'<asset id="a{k}" name={quoteattr(Path(s).name)} start="0s" duration="{rt(probes[s]["duration"])}" '
                    f'hasVideo="1" hasAudio="{1 if probes[s]["has_audio"] else 0}" format="r0">'
                    f'<media-rep kind="original-media" src={quoteattr(uri)}/></asset>')
-    clips, rec = [], 0.0
-    for src, a, b, seg in segs:
-        name = quoteattr((seg.get("text") or Path(src).name)[:60])
-        clips.append(f'<asset-clip ref="a{srcs.index(src) + 1}" name={name} offset="{rt(rec)}" '
-                     f'start="{rt(a)}" duration="{rt(b - a)}" tcFormat="NDF"/>')
-        rec += b - a
+    clips, rec = [], 0
+    for e in events:
+        if e["r0"] > rec:
+            clips.append(f'<gap name="Gap" offset="{rf(rec)}" duration="{rf(e["r0"] - rec)}"/>')
+        name = quoteattr(e["name"])
+        ref = f'a{srcs.index(e["src"]) + 1}'
+        if abs(e["sp"] - 1.0) <= 1e-6:
+            clips.append(f'<asset-clip ref="{ref}" name={name} offset="{rf(e["r0"])}" '
+                         f'start="{rf(e["s0"])}" duration="{rf(e["r1"] - e["r0"])}" tcFormat="NDF"/>')
+        else:   # retimed: the clip's local time runs at 1/speed of the media's (timeMap: local time -> media time)
+            mdur = max(probes[e["src"]]["duration"] * fr, e["s1"])
+            clips.append(f'<asset-clip ref="{ref}" name={name} offset="{rf(e["r0"])}" '
+                         f'start="{rf(e["s0"] / e["sp"])}" duration="{rf(e["r1"] - e["r0"])}" tcFormat="NDF">'
+                         f'<timeMap><timept time="0s" value="0s" interp="linear"/>'
+                         f'<timept time="{rf(mdur / e["sp"])}" value="{rf(mdur)}" interp="linear"/></timeMap>'
+                         f'</asset-clip>')
+        rec = e["r1"]
     xml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE fcpxml>
 <fcpxml version="1.10">
@@ -93,7 +124,7 @@ def main():
   <library>
     <event name={quoteattr(args.title)}>
       <project name={quoteattr(args.title)}>
-        <sequence format="r0" duration="{rt(rec)}" tcStart="0s" tcFormat="NDF">
+        <sequence format="r0" duration="{rf(rec)}" tcStart="0s" tcFormat="NDF">
           <spine>
             {chr(10).join('            ' + c for c in clips).strip()}
           </spine>

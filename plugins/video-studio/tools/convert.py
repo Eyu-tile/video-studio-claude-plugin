@@ -54,6 +54,8 @@ def main():
         run([*base, "-vf", f"{chain},split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4",
              "-loop", "0", str(out)])
     elif ext in (".mp3", ".wav", ".m4a", ".aac", ".flac"):
+        if not info.get("has_audio"):
+            die(f"{args.input} has no audio track: nothing to write to {out.name}")
         codec = {".mp3": ["-c:a", "libmp3lame", "-q:a", "2"], ".wav": ["-c:a", "pcm_s16le"],
                  ".m4a": ["-c:a", "aac", "-b:a", "192k"], ".aac": ["-c:a", "aac", "-b:a", "192k"],
                  ".flac": ["-c:a", "flac"]}[ext]
