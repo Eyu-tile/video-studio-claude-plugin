@@ -167,7 +167,9 @@ def launch(script, title, mode):
         return "custom", f"{custom} {script}"
     if mode in ("auto", "terminal"):
         if sys.platform == "darwin" and shutil.which("osascript"):
-            subprocess.run(["osascript", "-e", f'tell application "Terminal" to do script "bash {script}"',
+            esc = script.replace("\\", "\\\\").replace('"', '\\"')  # AppleScript string, quoted for the shell
+            do = f'tell application "Terminal" to do script "bash " & quoted form of "{esc}"'
+            subprocess.run(["osascript", "-e", do,
                             "-e", 'tell application "Terminal" to activate'], capture_output=True)
             return "terminal", "opened in a new Terminal window"
         if os.name == "nt" and shutil.which("wt"):
@@ -195,12 +197,22 @@ def task_set_env(d):
     return task
 
 
+def default_prefix(name, root):
+    """First two letters of the name, unless another brand already uses them (task codes must not clash)."""
+    used = {brand_meta(d).get("prefix", "").upper() for d in (root.iterdir() if root.is_dir() else [])
+            if (d / "brand.json").exists() and d.name != name}
+    letters = re.sub(r"[^A-Za-z]", "", name).upper() or "AD"
+    abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    cands = [letters[:2]] + [letters[0] + c for c in letters[1:] + abc] + [a + b for a in abc for b in abc]
+    return next(c for c in cands if len(c) > 1 and c not in used)
+
+
 def cmd_new(a):
     root = brands_root()
     d = root / a.name
     if (d / "brand.json").exists() and not a.force:
         die(f"brand '{a.name}' already exists: {d}")
-    prefix = (a.prefix or re.sub(r"[^A-Za-z]", "", a.name)[:2] or "AD").upper()
+    prefix = (a.prefix or default_prefix(a.name, root)).upper()
     d.mkdir(parents=True, exist_ok=True)
     meta = init_brand(d, a.name, prefix, a.host if a.host != "auto" else None)
     print(f"brand {a.name} -> {d}\n  task codes {prefix}0001, {prefix}0002, ...\n  next: fill in "
@@ -231,6 +243,8 @@ def cmd_job(a):
     if not brief.strip():
         die("give the brief as text or --brief <file>")
     code = (a.code or next_code(ws, meta["prefix"])).upper()
+    if (ws / "history" / f"{code}.json").exists():
+        die(f"{code} already exists: vs brand open {code}")
     title = a.title or re.split(r"[.\n]", brief.strip())[0][:60]
     project = f"{slug(meta['name'])}-{code.lower()}"
     pd = ws / "projects" / project
@@ -244,8 +258,6 @@ def cmd_job(a):
     (pd / "brief.md").write_text(brief.strip() + "\n")
     sys.argv = ["task", "new", code, "--project", project, "--client", meta["name"], "--title", title,
                 "--brief", str(pd / "brief.md")]
-    if (ws / "history" / f"{code}.json").exists():
-        die(f"{code} already exists: vs brand open {code}")
     task.main()
     host = detect_host(meta, a.host)
     sid = str(uuid.uuid4()) if host == "claude" else None
@@ -308,10 +320,19 @@ def cmd_jobs(a):
 
 def find_task(code):
     root = brands_root()
+    hits = []
     for d in sorted(root.iterdir()) if root.is_dir() else []:
         p = ws_of(d) / "history" / f"{code.upper()}.json"
         if p.exists():
-            return d, load_json(p)
+            hits.append((d, load_json(p)))
+    if len(hits) > 1:   # two brands with the same code letters
+        rows = []
+        for d, t in hits:
+            s = (t.get("sessions") or [{}])[-1]
+            rows.append(f"  {brand_meta(d)['name']}: bash {shlex.quote(s.get('resume') or str(d))}")
+        die(f"{code.upper()} is an ad in {len(hits)} brands; reopen the one you mean with:\n" + "\n".join(rows))
+    if hits:
+        return hits[0]
     die(f"no ad {code} in any brand under {root}")
 
 

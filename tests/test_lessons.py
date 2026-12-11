@@ -83,6 +83,23 @@ class LessonsTest(unittest.TestCase):
         self.assertEqual(book["lessons"][0]["repeats"], 1)
         self.assertEqual(json.loads((w / "notes.json").read_text())["notes"][0]["lesson"], "L1")
 
+    def test_task_feedback_and_its_notes_count_once(self):
+        # the task-history skill logs a timestamped client note with `vs task feedback` AND `vs notes add`
+        w = self.project("tc1", "Acme Co")
+        self.vs("task", "new", "TC1", "--project", "tc1", "--client", "Acme Co", "--force")
+        self.vs("lessons", "add", "--brand", "Acme Co", "--rule", "Keep the music bed at -22 dB or lower under speech")
+        self.vs("task", "feedback", "TC1", "0:02 music way too loud again\n0:04 swap the opening shot", "--split")
+        self.vs("notes", "add", w / "notes.json", "--edl", w / "edl.json",
+                "--text", "0:02 music way too loud again", "--text", "0:04 swap the opening shot")
+        log = (self.ws / "library" / "Acme Co" / "feedback.jsonl").read_text().splitlines()
+        self.assertEqual(len(log), 2)
+        book = json.loads((self.ws / "library" / "Acme Co" / "lessons.json").read_text())
+        self.assertEqual(book["lessons"][0]["repeats"], 1)
+        self.assertEqual(json.loads((w / "notes.json").read_text())["notes"][0]["lesson"], "L1")
+        out = self.vs("lessons", "learn", "--brand", "Acme Co", "--notes", w / "notes.json").stdout
+        self.assertIn("--brand 'Acme Co'", out)                               # a command that can be pasted
+        self.assertNotIn("came back", out)
+
     def test_learn_offers_unclassified_notes_and_cross_project_repeats(self):
         for name in ("tc1", "tc2"):
             w = self.project(name, "AcmeShoes")

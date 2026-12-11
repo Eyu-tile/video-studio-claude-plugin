@@ -25,6 +25,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -228,9 +229,28 @@ def record_notes(brand, notes, project=None, source=None):
     d.mkdir(parents=True, exist_ok=True)
     repeats = []
     all_books = books(brand)
+    # `vs task feedback` and `vs notes add` both log the same client note (with and without its time): once a day
+    def same(t):
+        return re.sub(r"^[\s\[@]*\d{1,2}:\d{2}(?:[:.]\d+)*\]?\s*(?:[-–—]\s*\[?\d{1,2}:\d{2}(?:[:.]\d+)*\]?)?[\s:,-]*",
+                      "", t).strip().lower()
+    seen = set()
+    if (d / "feedback.jsonl").exists():
+        for ln in (d / "feedback.jsonl").read_text(encoding="utf-8").splitlines():
+            try:
+                e = json.loads(ln)
+            except ValueError:
+                continue
+            seen.add((e.get("project"), (e.get("date") or "")[:10], same(e.get("text") or "")))
     with (d / "feedback.jsonl").open("a", encoding="utf-8") as log:
         for n in notes:
             text = n.get("text", "")
+            k = (project, now()[:10], same(text))
+            if k in seen:   # already logged and counted: only tie the note to its lesson
+                m = next((x for _, _, b in all_books if (x := match(text, b["lessons"]))), None)
+                if m:
+                    n["lesson"] = m[1]["id"]
+                continue
+            seen.add(k)
             entry = {"date": now(), "project": project, "source": source, "note": n.get("id"), "text": text,
                      "category": category_of(text)}
             for scope, path, book in all_books:
@@ -477,7 +497,7 @@ def cmd_brief(a):
     for les, scope in rows[: a.max]:
         print(line(les, None if scope != "house" else "house"))
     if len(rows) > a.max:
-        print(f"... {len(rows) - a.max} more: vs lessons list --brand {brand}")
+        print(f"... {len(rows) - a.max} more: vs lessons list --brand {shlex.quote(brand or '')}")
     if legacy:
         print("House notes (style/notes.md):")
         for x in legacy[:10]:
@@ -551,7 +571,7 @@ def cmd_learn(a):
         todo = [n for n in nb["notes"] if n.get("status") in ("done", "skipped") and not n.get("lesson")]
         print(f"Notes handled but not yet classified ({len(todo)}). For each: will it matter on the NEXT project?")
         print("  yes -> vs lessons add --brand {b} --rule \"<general rule, with the number>\" [--check k=v] "
-              "--from {p}:<id>\n  no  -> vs lessons none {p} <ids>".format(b=brand, p=a.notes))
+              "--from {p}:<id>\n  no  -> vs lessons none {p} <ids>".format(b=shlex.quote(brand), p=shlex.quote(a.notes)))
         for n in todo:
             m = match(n["text"], lessons)
             hint = f"  (close to {m[1]['id']}: {m[1]['rule']})" if m else ""

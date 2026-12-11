@@ -131,6 +131,8 @@ def cmd_inbox(a):
 
 def target(cfg, name):
     name = name or cfg.get("default")
+    if name and name not in cfg["targets"]:   # the client's name as given to setup ("Acme Co" -> acme-co)
+        name = re.sub(r"[^a-z0-9-]+", "-", name.lower()).strip("-")
     if not name or name not in cfg["targets"]:
         die("no delivery target: vs deliver setup <folder link> --name <name> (or pass --to)")
     return name, cfg["targets"][name]
@@ -174,8 +176,7 @@ def cmd_plan(a):
         newer = []
         for f in chosen:
             base, n = split_version(f)
-            if n is None:
-                continue
+            n = n or 0               # final.mp4 is the first cut of final_v2.mp4
             for g in f.parent.iterdir():
                 b2, n2 = split_version(g)
                 if b2 == base and g.suffix.lower() == f.suffix.lower() and n2 is not None and n2 > n:

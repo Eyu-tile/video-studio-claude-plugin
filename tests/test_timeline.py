@@ -197,6 +197,38 @@ class TimelineTest(unittest.TestCase):
         self.assertIn("already the music", r.stdout)
         self.assertNotIn("vs music fit", r.stdout)
 
+    def test_relative_edl_paths_from_outside_the_project(self):
+        # EDLs written in the project folder say "raw/x.mp4"; the brand session runs vs from the brand folder
+        proj = self.ws / "projects" / "relad"
+        for d in ("raw", "work", "out"):
+            (proj / d).mkdir(parents=True, exist_ok=True)
+        for name in ("hook_a", "body_1", "body_2", "spare"):
+            shutil.copy(self.proj / "raw" / f"{name}.mp4", proj / "raw")
+        shutil.copy(self.proj / "out" / "ad_h1.mp4", proj / "out")
+        edl = {"segments": [{"src": "raw/hook_a.mp4", "start": 0.0, "end": 1.0},
+                            {"src": "raw/body_1.mp4", "start": 0.5, "end": 2.0, "mute": True},
+                            {"src": "raw/body_2.mp4", "start": 0.5, "end": 2.0, "mute": True}]}
+        (proj / "work" / "ad.edl.json").write_text(json.dumps(edl))
+        out = proj / "out" / "timeline" / "v1"
+        self.assertNotEqual(Path.cwd().resolve(), proj.resolve())
+        self.vs("timeline", "make", "--project", "relad", "--version", "v1", "--hook", "H1",
+                proj / "work" / "ad.edl.json", proj / "out" / "ad_h1.mp4")
+        page = (out / "index.html").read_text()
+        cfg = json.loads(re.search(r'<script id="vs-config" type="application/json">(.*?)</script>', page, re.S).group(1))
+        self.assertEqual([x["ref"] for x in cfg["variants"][0]["shots"]],
+                         ["raw/hook_a.mp4", "raw/body_1.mp4", "raw/body_2.mp4"])
+        self.assertEqual({b["name"] for b in cfg["bin"] if b["used"]}, {"hook_a", "body_1", "body_2"})
+        cj = self.tmp / "relswap.json"
+        cj.write_text(json.dumps([{"action": "swap", "variant": "H1", "seg": 2, "with": 1, "created": 1},
+                                  {"action": "trim", "variant": "H1", "seg": 0, "in": 0.5, "created": 2}]))
+        r = self.vs("timeline", "apply", out, cj, "--project", "relad", "--suffix", "v2")
+        segs = json.loads((proj / "work" / "ad_v2.edl.json").read_text())["segments"]
+        for sg in segs:
+            self.assertTrue(Path(sg["src"]).exists() or (proj / sg["src"]).exists(), sg["src"])
+        self.assertEqual(segs[0]["start"], 0.5, r.stdout)
+        self.vs("timeline", "preview", out, cj, "--project", "relad")
+        self.assertTrue((out / "preview_h1.mp4").exists())
+
     def test_link_and_bad_input(self):
         self.vs("timeline", "link", self.out, "https://claude.ai/artifact/example")
         self.assertEqual(json.loads((self.out / "publish.json").read_text())["url"], "https://claude.ai/artifact/example")

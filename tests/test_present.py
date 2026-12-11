@@ -64,6 +64,26 @@ class PresentTest(unittest.TestCase):
         self.assertNotIn("<!doctype", page.lower())                                  # the Artifact tool adds the skeleton
         self.assertTrue((d / "local.html").read_text().lower().startswith("<!doctype html>"))
 
+    def test_size_cap_holds_for_footage_that_does_not_compress(self):
+        # film grain / noise: at the encoder's default quality this is far over the cap, so the bitrate must be set
+        src = self.tmp / "grain.mp4"
+        sh("ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x480:r=30:d=8,noise=alls=80:allf=t",
+           "-c:v", "libx264", "-crf", "16", src)
+        out = self.tmp / "grain_review"
+        self.vs("present", src, "-o", out, "--max-mb", "1")
+        self.assertLessEqual((out / "video.mp4").stat().st_size, 1048576)
+
+    def test_section_into_a_new_folder_and_mm_ss(self):
+        out = self.tmp / "sections" / "part1"
+        self.vs("present", self.final, "--section", "0:02-0:06", "-o", out, "--max-mb", "3")
+        self.assertEqual(json.loads((out / "publish.json").read_text())["config"]["duration"], 4.0)
+        self.assertIn("--section", self.vs("present", self.final, "--section", "6-2", ok=False).stderr)
+        before = sorted(p.name for p in self.final.parent.iterdir())
+        self.vs("present", self.final, "--project", "demo", "--version", "s1", "--section", "8-99", "--max-mb", "3")
+        self.assertEqual(sorted(p.name for p in self.final.parent.iterdir()), before)   # nothing new to deliver
+        pub = json.loads((self.final.parent / "review" / "s1" / "publish.json").read_text())
+        self.assertEqual(pub["config"]["duration"], 4.0)                              # clamped to the video's end
+
     def test_notes_from_db_rows_and_csv(self):
         rows = [{"id": "a", "data": {"t": 12.5, "text": "Swap this\nshot", "created": 1, "resolved": False}},
                 {"id": "b", "data": {"t": 27.0, "te": 30.0, "text": "Music too loud", "created": 2, "resolved": False}},
@@ -116,6 +136,15 @@ class PresentTest(unittest.TestCase):
         d = self.ws / "projects" / "demo" / "out" / "review" / "tall1"
         p = sh("node", Path(__file__).with_name("review_vertical_check.js"), d, ok=False)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr[-1500:])
+        # square and 4:5 feed ads too: on a phone the player is bound by the width, not the height
+        for size, v in (("480x480", "sq1"), ("432x540", "f45")):
+            src = self.tmp / f"{v}.mp4"
+            sh("ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"testsrc2=s={size}:r=30:d=4", "-c:v", "libx264",
+               "-pix_fmt", "yuv420p", src)
+            self.vs("present", src, "--project", "demo", "--version", v, "--max-mb", "3")
+            p = sh("node", Path(__file__).with_name("review_vertical_check.js"),
+                   self.ws / "projects" / "demo" / "out" / "review" / v, ok=False)
+            self.assertEqual(p.returncode, 0, size + p.stdout + p.stderr[-1500:])
 
     def test_pref_and_link(self):
         self.assertEqual(self.vs("present", "pref").stdout.strip(), "ask")
@@ -133,6 +162,11 @@ class PresentTest(unittest.TestCase):
         self.assertEqual(json.loads((d / "publish.json").read_text())["url"], "https://claude.ai/artifact/abc")
         t = json.loads((self.ws / "history" / "TC0001.json").read_text())
         self.assertEqual(t["versions"][-1]["review"], "https://claude.ai/artifact/abc")
+        # v3 is delivered before the v2 page is published: the link still belongs to v2
+        self.vs("task", "deliver", "TC0001", "--file", self.final, "--version", "v3")
+        self.vs("present", "link", d, "https://claude.ai/artifact/v2page")
+        t = json.loads((self.ws / "history" / "TC0001.json").read_text())
+        self.assertEqual([v.get("review") for v in t["versions"]], [None, "https://claude.ai/artifact/v2page", None])
 
 
 if __name__ == "__main__":

@@ -88,6 +88,34 @@ class FixTest(unittest.TestCase):
         out = sh(VS, "fix", "demo", "the whole thing should be warmer", cwd=self.tmp, env=self.env).stdout
         self.assertIn("about the whole video", out)
 
+    def test_words_found_when_run_outside_the_project(self):
+        # `vs cuts` run in the project folder records meta.from relative to it; `vs fix <name>` runs elsewhere
+        pd = self.tmp / "video-studio" / "projects" / "relpaths"
+        (pd / "work" / "transcript").mkdir(parents=True, exist_ok=True)
+        shutil.copy(self.pd / "work" / "talk.transcript.json", pd / "work" / "transcript" / "talk.json")
+        edl = json.loads((self.pd / "work" / "edl.json").read_text())
+        edl["meta"]["from"] = "work/transcript/talk.json"
+        (pd / "work" / "edl.json").write_text(json.dumps(edl))
+        notes = pd / "work" / "notes.json"
+        sh(VS, "notes", "add", notes, "--edl", pd / "work" / "edl.json", "--text", "0:03 shorten this pause",
+           cwd=self.tmp, env=self.env)
+        sh(VS, "notes", "focus", notes, "1", "--edl", pd / "work" / "edl.json", cwd=self.tmp, env=self.env)
+        md = (pd / "work" / "focus" / "note-1" / "focus.md").read_text()
+        self.assertIn("[1.98] main", md)
+        self.assertIn("vs edl cut", md)
+
+    def test_notes_added_twice_are_kept_once(self):
+        pd = self.tmp / "video-studio" / "projects" / "twice"
+        (pd / "work").mkdir(parents=True, exist_ok=True)
+        notes, src = pd / "work" / "notes.json", pd / "work" / "client.txt"
+        src.write_text("0:02 cut later\nlogo bigger\n")
+        for _ in range(2):
+            sh(VS, "notes", "add", notes, "--edl", self.pd / "work" / "edl.json", src, cwd=self.tmp, env=self.env)
+        self.assertEqual(len(json.loads(notes.read_text())["notes"]), 2)
+        sh(VS, "notes", "add", notes, "--text", "0:02 cut later", "--text", "0:09 new", cwd=self.tmp, env=self.env)
+        self.assertEqual([n["text"] for n in json.loads(notes.read_text())["notes"]],
+                         ["cut later", "logo bigger", "new"])
+
 
 if __name__ == "__main__":
     unittest.main()

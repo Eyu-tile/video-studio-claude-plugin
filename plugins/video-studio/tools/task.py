@@ -211,6 +211,12 @@ def cmd_feedback(a):
     if not items:
         die("empty feedback")
     on = a.on or (t["versions"][-1]["version"] if t["versions"] else None)
+    have = {(f["text"], f.get("on")) for f in open_feedback(t)}
+    given = len(items)
+    items = [x for x in items if (x, on) not in have]       # the same feedback logged twice (a re-run)
+    if not items:
+        print(f"{t['code']}: all {given} item(s) are already logged as open feedback on {on or '-'}; nothing added")
+        return
     start = len(t["feedback"])
     for i, x in enumerate(items):
         t["feedback"].append({"id": start + i + 1, "date": now(), "on": on, "from": a.who, "text": x,

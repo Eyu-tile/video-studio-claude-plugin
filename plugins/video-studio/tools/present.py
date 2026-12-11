@@ -60,8 +60,9 @@ def proxy(src, dest, dur, max_mb, has_audio):
         long_side = 1280 if v_k >= 1200 else 960 if v_k >= 600 else 640
         vf = (f"scale='if(gt(iw,ih),min({long_side},iw),-2)':'if(gt(iw,ih),-2,min({long_side},ih))',"
               "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p")
+        # a review copy: veryfast halves the wait; the bitrate cap still holds the size
         cmd = ["ffmpeg", "-y", "-v", "error", "-i", str(src), "-map", "0:v:0", "-vf", vf, "-c:v", "libx264", "-preset",
-               "veryfast",  # a review copy: veryfast halves the wait; the bitrate cap still holds the size "-b:v", f"{v_k}k", "-maxrate", f"{int(v_k * 1.5)}k", "-bufsize", f"{v_k * 2}k",
+               "veryfast", "-b:v", f"{v_k}k", "-maxrate", f"{int(v_k * 1.5)}k", "-bufsize", f"{v_k * 2}k",
                "-force_key_frames", "expr:gte(t,n_forced*1)", "-movflags", "+faststart"]
         cmd += ["-map", "0:a:0", "-c:a", "aac", "-b:a", f"{audio_k}k", "-ac", "2"] if has_audio else ["-an"]
         run(cmd + [str(dest)])
@@ -94,26 +95,33 @@ def cmd_make(a):
     dur = float(info["duration"] or 0)
     if dur <= 0:
         die(f"{src} has no duration")
-    if a.section:
-        t0, _, t1 = a.section.partition("-")
-        t0, t1 = float(t0), float(t1)
-        cut = Path(a.out or ".") / "_section.mp4" if a.out else src.with_name(src.stem + "_section.mp4")
-        run(["ffmpeg", "-y", "-v", "error", "-ss", str(t0), "-i", str(src), "-t", str(t1 - t0), "-c:v", "libx264",
-             "-crf", "18", "-c:a", "aac", str(cut)])
-        src, dur = cut, t1 - t0
     proj = workspace() / "projects" / a.project if a.project else None
     if proj and not proj.exists():
         die(f"project {a.project} not found")
     version = a.version or "v1"
     out = Path(a.out) if a.out else (proj / "out" / "review" / version if proj else src.with_name(f"{src.stem}_review"))
     out.mkdir(parents=True, exist_ok=True)
+    name = src.stem
+    if a.section:
+        try:   # seconds, or m:ss
+            t0, t1 = (sum(float(x) * 60 ** i for i, x in enumerate(reversed(p.strip().split(":"))))
+                      for p in a.section.split("-", 1))
+        except ValueError:
+            die(f"--section {a.section!r}: give start-end in seconds (30-90) or m:ss (0:30-1:30)")
+        t1 = min(t1, dur)
+        if t1 <= t0:
+            die(f"--section {a.section!r}: the end must be after the start")
+        cut = out / "_section.mp4"   # beside the page, never in out/ where it would look like a deliverable
+        run(["ffmpeg", "-y", "-v", "error", "-ss", str(t0), "-i", str(src), "-t", str(t1 - t0), "-c:v", "libx264",
+             "-crf", "18", "-c:a", "aac", str(cut)])
+        src, dur = cut, t1 - t0
     print(f"encoding review copy of {src.name} ({dur:.1f} s)...")
     enc = proxy(src, out / "video.mp4", dur, a.max_mb, info.get("has_audio"))
     vi = probe(str(out / "video.mp4"))
     run(["ffmpeg", "-y", "-v", "error", "-ss", f"{min(1.0, dur / 4):.2f}", "-i", str(out / "video.mp4"), "-frames:v", "1",
          "-q:v", "4", str(out / "poster.jpg")])
     st = strip(out / "video.mp4", out / "strip.jpg", dur, vi["width"], vi["height"])
-    title = a.title or (a.project.replace("-", " ").title() if a.project else src.stem.replace("_", " "))
+    title = a.title or (a.project.replace("-", " ").title() if a.project else name.replace("_", " "))
     cfg = {"id": f"{slug(title)}-{version}-{hashlib.sha1(str(src.resolve()).encode()).hexdigest()[:8]}",
            "slug": slug(title), "title": title, "version": version, "client": a.client, "task": a.task,
            "fps": round(float(info.get("fps") or 25), 3), "duration": round(dur, 3), "length": mmss(dur),
@@ -205,10 +213,11 @@ def cmd_link(a):
     if code:
         import task  # noqa: E402
         t = task.load(code)
-        if t["versions"]:
-            t["versions"][-1]["review"] = a.url
+        if t["versions"]:   # the version this page shows (it may not be the latest any more)
+            v = next((x for x in t["versions"] if x["version"] == data["config"].get("version")), t["versions"][-1])
+            v["review"] = a.url
             task.save(t)
-            print(f"{code} {t['versions'][-1]['version']}: review page {a.url}")
+            print(f"{code} {v['version']}: review page {a.url}")
     print(f"review link saved in {pub}")
 
 

@@ -19,6 +19,10 @@ const { chromium } = require('playwright');
     if (Math.abs(shape - 9 / 16) > 0.02) fails.push(`${name}: monitor ratio ${shape.toFixed(3)}`);
     if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) fails.push(`${name}: sideways scroll`);
     if (name === 'desktop') {
+      // V1: each shot shows its own frames only (a long shot must not run on into the next clip's frames)
+      const bad = await p.$$eval('.shot', (els) => els.filter((e) => getComputedStyle(e).backgroundImage !== 'none'
+        || !e.querySelector('.fr') || e.querySelectorAll('.fr').length > 3).length);
+      if (bad) fails.push(`${bad} shot(s) show frames that are not their own`);
       if ((await p.$$('.tab')).length > 1) {   // the tab bar is redrawn on every switch: look the tab up each time
         await p.click('.tab[data-k="1"]');
         await p.waitForTimeout(300);

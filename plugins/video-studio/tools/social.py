@@ -66,7 +66,9 @@ def now():
 
 def aspect_name(w, h):
     r = w / h
-    return min(ASPECTS, key=lambda k: abs(ASPECTS[k] - r)), r
+    names = {**ASPECTS, "4:3": 4 / 3, "3:4": 3 / 4, "21:9": 21 / 9}   # only to name what the file is
+    k = min(names, key=lambda k: abs(names[k] - r))
+    return (k if abs(names[k] - r) <= 0.03 else f"{r:.2f}:1"), r
 
 
 def needs_encode(info, path):

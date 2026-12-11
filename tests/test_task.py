@@ -66,6 +66,15 @@ class TaskHistoryTest(unittest.TestCase):
         self.assertIn("[-] #2", md)
         self.assertIn("Open client feedback: none", self.task("resume", "TC0001").stdout)
 
+    def test_feedback_logged_twice_is_kept_once(self):
+        self.task("new", "TC0001", "--project", "acme-ad")
+        self.task("deliver", "TC0001", "--file", "out/final/ad.mp4")
+        self.task("feedback", "TC0001", "hook faster\n0:12 swap the shot", "--split")
+        self.task("feedback", "TC0001", "hook faster\n0:12 swap the shot", "--split")    # the agent re-ran it
+        self.task("feedback", "TC0001", "hook faster\nnew: brighter end card", "--split")
+        self.assertEqual([f["text"] for f in self.data()["feedback"]],
+                         ["hook faster", "0:12 swap the shot", "new: brighter end card"])
+
     def test_restore_on_fresh_machine(self):
         self.task("new", "TC0001", "--project", "acme-ad")
         self.task("deliver", "TC0001", "--file", "out/final/ad.mp4")

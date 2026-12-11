@@ -138,9 +138,12 @@ def cmd_subs(args):
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     srt, ev = [], []
-    for n, ln in enumerate(doc["lines"], 1):
+    lines = doc["lines"]
+    for n, ln in enumerate(lines, 1):
         s = ln["start"]
         e = max(ln["end"] + min(ln.get("gap_after", 0), 0.5), s + 1.0)
+        if n < len(lines):   # a short line held for 1 s must not run under the next one (two subtitles at once)
+            e = max(min(e, lines[n]["start"]), ln["end"])
         body = wrap(ln["text"].strip(), width)
         srt.append(f"{n}\n{srt_ts(s)} --> {srt_ts(e)}\n" + "\n".join(body) + "\n")
         ev.append(f"Dialogue: 0,{ass_ts(s)},{ass_ts(e)},S,,0,0,0,,"

@@ -95,6 +95,15 @@ class SocialTest(unittest.TestCase):
         kept = json.loads(f.read_text())["posts"]
         self.assertEqual((kept["x"]["account"], kept["youtube"]["title"]), ("@brand", "Launch reel"))
 
+    def test_aspect_is_named_as_it_is(self):
+        import sys
+        sys.path.insert(0, str(ROOT / "plugins" / "video-studio" / "tools"))
+        import social
+        self.assertEqual(social.aspect_name(640, 480)[0], "4:3")      # archive / SD footage, not "1:1"
+        self.assertEqual(social.aspect_name(1920, 1080)[0], "16:9")
+        self.assertEqual(social.aspect_name(1080, 1350)[0], "4:5")
+        self.assertEqual(social.aspect_name(1000, 300)[0], "3.33:1")
+
     def test_log_on_task_and_pref(self):
         self.vs("task", "new", "TC0002", "--project", "demo", "--client", "Acme")
         out = self.vs("task", "deliver", "TC0002", "--file", self.wide).stdout

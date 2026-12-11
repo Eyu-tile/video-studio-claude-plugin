@@ -86,6 +86,16 @@ class TranslateTest(unittest.TestCase):
                                                         "audio_track": {"src": "work/dub.wav"}}))
         sh(sys.executable, TOOLS / "render.py", "work/dubbed.json", "-o", "dubbed.mp4", "--no-loudnorm")
 
+    def test_short_line_does_not_overlap_the_next(self):
+        f = self.tmp / "work" / "short.json"
+        f.write_text(json.dumps({"lang": "es", "lines": [
+            {"id": 1, "start": 3.6, "end": 3.92, "source": "It is.", "text": "Lo es.", "max_chars": 10, "gap_after": 0.42},
+            {"id": 2, "start": 4.34, "end": 6.98, "source": "Proof", "text": "La prueba", "max_chars": 40}]}))
+        tr("subs", f, "-o", self.tmp / "work" / "short_subs")
+        cues = [x.split(" --> ") for x in (self.tmp / "work" / "short_subs.srt").read_text().splitlines() if "-->" in x]
+        self.assertEqual(cues[0][1], cues[1][0])            # held as long as it can, never under line 2
+        self.assertEqual(cues[0][1], "00:00:04,340")
+
     def test_thumbs_rank(self):
         sh("ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=320x180:r=25:d=4", "-f", "lavfi", "-i",
            "testsrc2=s=320x180:r=25:d=4", "-filter_complex", "[0][1]concat=n=2:v=1:a=0", "-c:v", "libx264",

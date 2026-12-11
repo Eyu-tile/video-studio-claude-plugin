@@ -87,6 +87,39 @@ class BrandTest(unittest.TestCase):
                            .strip().splitlines()[-1])["code"] for x in ("ad one", "ad two"))
         self.assertEqual(int(b[2:]), int(a[2:]) + 1)                    # codes count up
 
+    def test_rerun_with_an_existing_code_keeps_its_brief(self):
+        info = json.loads(self.vs("brand", "job", "Acme Shoes", "Original brief", "--open", "none", "--json")
+                          .stdout.strip().splitlines()[-1])
+        p = self.vs("brand", "job", "Acme Shoes", "Another brief", "--code", info["code"].lower(), ok=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertEqual((Path(info["project"]) / "brief.md").read_text().strip(), "Original brief")
+
+    def test_second_brand_with_same_letters_gets_its_own_codes(self):
+        self.vs("brand", "new", "Acorn \"Nuts\" Ltd's")
+        meta = json.loads((self.tmp / "brands" / "Acorn \"Nuts\" Ltd's" / "brand.json").read_text())
+        self.assertNotEqual(meta["prefix"], "AC")
+        self.vs("brand", "new", "Acme Two", "--prefix", "AC")          # forced clash: open must not guess
+        a = json.loads(self.vs("brand", "job", "Acme Shoes", "one", "--code", "AC0900", "--open", "none",
+                               "--json").stdout.strip().splitlines()[-1])
+        self.vs("brand", "job", "Acme Two", "two", "--code", "AC0900", "--open", "none")
+        p = self.vs("brand", "open", "AC0900", "--open", "print", ok=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("Acme Two", p.stderr)
+        self.assertIn(str(Path(a["project"]) / "work" / "resume-session.sh"), p.stderr)
+
+    def test_macos_terminal_quotes_paths_with_spaces(self):
+        import sys
+        from unittest import mock
+        sys.path.insert(0, str(ROOT / "plugins" / "video-studio" / "tools"))
+        import brand
+        with mock.patch.object(brand.sys, "platform", "darwin"), \
+                mock.patch.object(brand.shutil, "which", lambda x: "/usr/bin/osascript"), \
+                mock.patch.dict(os.environ, {"VS_TERMINAL_CMD": ""}), \
+                mock.patch.object(brand.subprocess, "run") as run:
+            brand.launch('/Users/me/VideoStudio/Acme "Co"/start-session.sh', "AC0001", "auto")
+        script = run.call_args[0][0][2]
+        self.assertIn('"bash " & quoted form of "/Users/me/VideoStudio/Acme \\"Co\\"/start-session.sh"', script)
+
     def test_codex_manifest_matches_the_plugin(self):
         cl = json.loads((ROOT / "plugins/video-studio/.claude-plugin/plugin.json").read_text())
         cx = json.loads((ROOT / "plugins/video-studio/.codex-plugin/plugin.json").read_text())

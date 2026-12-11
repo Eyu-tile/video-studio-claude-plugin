@@ -317,6 +317,14 @@ def main():
         die("not found: " + ", ".join(missing))
     if not a.project and not a.folder:
         die("say where: --project <name> or --folder <id>")
+    if a.share and not a.project:   # checked before anything is uploaded
+        die("--share needs --project (shares belong to a project)")
+    from deliver import latest      # out/*.mp4 holds every cut: send only the latest _vN of each file
+    keep = latest(files)
+    old = [f.name for f in files if f not in keep]
+    if old:
+        print(f"frameio: left out {len(old)} older version(s): {', '.join(old)}", file=sys.stderr)
+    files = [f for f in files if f in keep]
     project = find_project(acc, a.project) if a.project else None
     folder = a.folder or project.get("root_folder_id") or die("the project has no root folder id; use --folder <id>")
     if a.folder_name:
@@ -324,8 +332,6 @@ def main():
     ids = [upload(acc, folder, f, wait=not a.no_wait) for f in files]
     link = ""
     if a.share:
-        if not project:
-            die("--share needs --project (shares belong to a project)")
         link = share(acc, project["id"], ids, a.folder_name or files[0].stem)
     result = {"account": acc, "folder": folder, "files": dict(zip([f.name for f in files], ids)), "share_url": link}
     if a.json:

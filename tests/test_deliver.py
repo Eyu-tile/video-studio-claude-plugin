@@ -112,6 +112,18 @@ class DeliverTest(unittest.TestCase):
         self.assertEqual([f["name"] for f in plan["files"]], [old.name])
         self.assertEqual(plan["folder"], "Approved v1")
 
+    def test_first_unnumbered_cut_counts_as_old(self):
+        # vs fix renders final.mp4 -> final_v2.mp4: the unnumbered file is the older cut
+        cuts = self.ws / "projects" / "demo" / "out" / "cuts"
+        cuts.mkdir(exist_ok=True)
+        for name in ("final.mp4", "final_v2.mp4"):
+            (cuts / name).write_bytes(os.urandom(800))
+        p = self.vs("deliver", "plan", "demo", "--files", cuts / "final.mp4", ok=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("final.mp4 -> final_v2.mp4", p.stderr)
+        _, _, plan = self.plan("--files", cuts / "final_v2.mp4", "--to", "ACME")   # the client's name as typed
+        self.assertEqual((plan["target"], [f["name"] for f in plan["files"]]), ("acme", ["final_v2.mp4"]))
+
     def test_upload_and_verify(self):
         FakeDrive.got.clear()
         _, d, plan = self.plan()

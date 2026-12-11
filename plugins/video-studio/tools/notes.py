@@ -160,6 +160,17 @@ def main():
             raw.append((t, rest, args.by))
         if not raw:
             die("no notes given (a file, - for stdin, or --text)")
+        def key(times, txt, video):
+            return (txt.strip(), tuple((round(a, 3), round(b, 3) if b is not None else None) for a, b in times),
+                    str(Path(video).resolve()) if video else None)
+        have = {key([tuple(x) for x in n.get("at", [])], n["text"], n.get("video"))
+                for n in book["notes"] if n["status"] == "open"}
+        n_given = len(raw)
+        raw = [r for r in raw if key(r[0], r[1], args.video) not in have]   # the same command run twice
+        if not raw:
+            print(f"all {n_given} note(s) are already in {path} (open); nothing added")
+            show(book, False)
+            return
         edl = load_json(args.edl) if args.edl else None
         if edl:
             from edl import locate
@@ -193,7 +204,8 @@ def main():
                 pass
         repeats = remember(book, round_no, path, args.brand)
         save_json(path, book)
-        print(f"added {len(raw)} note(s) as round {round_no} -> {path}")
+        print(f"added {len(raw)} note(s) as round {round_no} -> {path}"
+              + (f" ({n_given - len(raw)} already there, skipped)" if n_given > len(raw) else ""))
         show(book, False)
         for n, les, scope in repeats:
             print(f"REPEAT: note #{n['id']} is feedback we already learned ({scope} {les['id']}: {les['rule']}). "
@@ -316,7 +328,8 @@ def window_words(a, lo, hi):
     src = (edl.get("meta") or {}).get("from")
     if not src:
         return None
-    cands = [Path(src), Path(a.edl).parent / Path(src).name]
+    # meta.from is relative to the project folder the edit was made in, not to wherever this runs (vs fix <project>)
+    cands = [Path(src), *(d / src for d in Path(a.edl).resolve().parents), Path(a.edl).parent / Path(src).name]
     tp = next((c for c in cands if c.exists()), None)
     if not tp:
         return None

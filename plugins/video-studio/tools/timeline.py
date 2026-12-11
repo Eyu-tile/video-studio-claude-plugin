@@ -56,6 +56,13 @@ def load_edl(path):
     return edl
 
 
+def src_of(ref, proj):
+    """A media path from an EDL: relative paths are relative to where the edit is rendered (the project folder),
+    so `vs timeline` works from the brand or workspace folder too."""
+    p = Path(ref)
+    return proj / p if not p.is_absolute() and not p.exists() and (proj / p).exists() else p
+
+
 def seg_len(s):
     return (float(s["end"]) - float(s["start"])) / float(s.get("speed") or 1)
 
@@ -139,11 +146,11 @@ def parse_variants(a):
     return vs
 
 
-def shot_key(s):
-    return (str(Path(s["src"]).resolve()), round(float(s["start"]), 2), round(float(s["end"]), 2), s.get("speed"))
+def shot_key(s, proj):
+    return (str(src_of(s["src"], proj).resolve()), round(float(s["start"]), 2), round(float(s["end"]), 2), s.get("speed"))
 
 
-def build_tracks(edl, dur):
+def build_tracks(edl, dur, proj):
     tracks = []
     ov = [{"t": round(float(o["start"]), 3), "d": round(float(o["end"]) - float(o["start"]), 3), "name": Path(o["file"]).stem}
           for o in edl.get("overlays", [])]
@@ -157,7 +164,7 @@ def build_tracks(edl, dur):
             d = c.get("dur")
             if d is None:
                 try:
-                    d = float(probe(c["file"])["duration"] or 0) - float(c.get("in", 0))
+                    d = float(probe(str(src_of(c["file"], proj)))["duration"] or 0) - float(c.get("in", 0))
                 except Exception:
                     d = 1.0
             items.append({"t": round(float(c["at"]), 3), "d": round(float(d), 3), "name": Path(c["file"]).stem})
@@ -190,7 +197,7 @@ def cmd_make(a):
 
     # body = the run of shots every hook shares, matched from the end (hooks differ only at the start)
     edls = [load_edl(v["edl"]) for v in variants]
-    keys = [[shot_key(s) for s in e.get("segments", [])] for e in edls]
+    keys = [[shot_key(s, proj) for s in e.get("segments", [])] for e in edls]
     body_n = min(len(k) for k in keys) if len(variants) > 1 else len(keys[0])
     if len(variants) > 1:
         n = 0
@@ -208,9 +215,9 @@ def cmd_make(a):
         segs = edl.get("segments", [])
         shots, t, hook_end = [], 0.0, None
         for extra in ([edl["music"]["file"]] if edl.get("music") else []) + [c["file"] for t in edl.get("tracks", []) for c in t.get("clips", [])]:
-            used.add(Path(extra).resolve())
+            used.add(src_of(extra, proj).resolve())
         for i, s in enumerate(segs):
-            src = Path(s["src"])
+            src = src_of(s["src"], proj)
             used.add(src.resolve())
             L = seg_len(s)
             if kk[i] not in thumbs:
@@ -239,7 +246,7 @@ def cmd_make(a):
         vcfg.append({"name": v["name"], "edl": rel(v["edl"], proj, ws), "video": pv.name, "poster": poster,
                      "duration": round(dur, 3), "fps": round(float(info.get("fps") or 30), 3),
                      "hookEnd": round(hook_end if hook_end is not None else t, 3) if len(variants) > 1 else 0,
-                     "shots": shots, "tracks": build_tracks(edl, dur)})
+                     "shots": shots, "tracks": build_tracks(edl, dur, proj)})
     shot_sprite = sprite(pngs, out / "shots.jpg", tw)
 
     # ---- project bin ----
@@ -384,8 +391,8 @@ def put_clip(segs, i, src, start, notes):
         if "mute" not in new:
             new["mute"] = True
     if not s.get("mute") and Path(src).suffix.lower() not in IMAGES:
-        notes.append(f"shot {i + 1}: was a talking shot; its voice now comes from {Path(src).name}. If the line must stay, "
-                     "put the old clip's audio on a track (or mute the new clip and keep the VO)")
+        notes.append(f"shot {i + 1}: was a talking shot; {Path(src).name} plays muted, so the words spoken there are gone. "
+                     "If the line must stay, put the old clip's audio on a track (or keep the VO)")
     segs[i] = new
 
 
@@ -411,14 +418,14 @@ def apply_one(edl, rows, out_path, proj, ws):
             if not 0 <= j < len(segs) or j == i:
                 notes.append(f"shot {i + 1}: swap partner missing, skipped")
                 continue
-            a_src, a_in = Path(segs[i]["src"]), float(segs[i].get("start", 0))
-            b_src, b_in = Path(segs[j]["src"]), float(segs[j].get("start", 0))
+            a_src, a_in = src_of(segs[i]["src"], proj), float(segs[i].get("start", 0))
+            b_src, b_in = src_of(segs[j]["src"], proj), float(segs[j].get("start", 0))
             put_clip(segs, i, b_src, b_in, notes)
             put_clip(segs, j, a_src, a_in, notes)
             log.append(f"shots {i + 1} and {j + 1} swapped ({a_src.name} <-> {b_src.name}; each keeps its length)")
         elif act == "trim":
             start = float(r.get("in") or 0)
-            src = Path(s["src"])
+            src = src_of(s["src"], proj)
             avail = (float(probe(str(src))["duration"] or 0) if src.suffix.lower() not in IMAGES else 1e9) - start
             span = float(s["end"]) - float(s["start"])
             if avail < span * 0.999:
@@ -444,7 +451,7 @@ def apply_one(edl, rows, out_path, proj, ws):
                 notes.append(f"music {r['src']} not found, skipped")
                 continue
             old = Path(edl["music"]["file"]).name if edl.get("music") else "none"
-            if edl.get("music") and Path(edl["music"]["file"]).resolve() == src.resolve():
+            if edl.get("music") and src_of(edl["music"]["file"], proj).resolve() == src.resolve():
                 log.append(f"music: {src.name} is already the music, unchanged")
                 continue
             edl["music"] = {**(edl.get("music") or {"gain_db": -20, "duck": True}), "file": str(src.resolve())}
@@ -453,7 +460,7 @@ def apply_one(edl, rows, out_path, proj, ws):
     removals = sorted({int(r["seg"]) for r in rows if r.get("action") == "remove" and 0 <= int(r.get("seg", -1)) < len(segs)}, reverse=True)
     def spare(x, side):
         """source seconds a neighbour can still give before its in-point (side=-1) or after its out-point (side=1)."""
-        src = Path(x["src"])
+        src = src_of(x["src"], proj)
         if src.suffix.lower() in IMAGES:
             return 1e9
         return float(x["start"]) if side < 0 else float(probe(str(src))["duration"] or 0) - float(x["end"])
@@ -510,7 +517,10 @@ def cmd_preview(a):
     apply_one(edl, rows, tmp_edl, proj, ws)
     out = Path(a.out) if a.out else target / f"preview_{present.slug(v['name'])}.mp4"
     vs = Path(__file__).resolve().parent.parent / "cli" / "vs"
-    r = subprocess.run([str(vs), "render", str(tmp_edl), "-o", str(out), "--preview", "--since", "none"])
+    rels = [x["src"] for x in load_json(tmp_edl)["segments"] if not Path(x["src"]).is_absolute()]
+    cwd = proj if rels and not all(Path(x).exists() for x in rels) else None   # run from elsewhere: the project's paths
+    r = subprocess.run([str(vs), "render", str(tmp_edl.resolve()), "-o", str(out.resolve()), "--preview", "--since",
+                        "none"], cwd=cwd)
     if r.returncode != 0:
         die("preview render failed")
     print(f"preview of {v['name']} with {len(rows)} change(s) -> {out}")

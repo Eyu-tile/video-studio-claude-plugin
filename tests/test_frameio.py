@@ -160,6 +160,20 @@ class FrameioTest(unittest.TestCase):
         self.assertTrue(all(c[2].get("authorization") == "Bearer fio-legacy-123"
                             and c[2].get("x-frameio-legacy-token-auth") == "true" for c in api_calls))
 
+    def test_only_the_latest_cut_goes_up(self):
+        # the documented call is `vs frameio upload out/*.mp4`: out/ holds every version of the ad
+        (self.keys / "keys.env").write_text("FRAMEIO_TOKEN=t\n")
+        d = Path(tempfile.mkdtemp(dir=self.tmp))
+        for n in ("ad_H1.mp4", "ad_H1_v2.mp4", "ad_H2_v2.mp4"):
+            (d / n).write_bytes(os.urandom(1000))
+        p = self.run_vs("upload", *sorted(d.iterdir()), "--project", "Acme Shoes", "--json")
+        self.assertEqual(sorted(json.loads(p.stdout)["files"]), ["ad_H1_v2.mp4", "ad_H2_v2.mp4"])
+        self.assertIn("ad_H1.mp4", p.stderr)                                   # said what was left out
+        Fake.log.clear()
+        p = self.run_vs("upload", d / "ad_H2_v2.mp4", "--folder", "root-1", "--share", ok=False)
+        self.assertIn("--share needs --project", p.stderr)
+        self.assertFalse([c for c in Fake.log if c[1].endswith("/local_upload")])   # nothing was uploaded first
+
     def test_errors_are_plain(self):
         p = self.run_vs("upload", self.video, "--project", "Acme Shoes", ok=False)
         self.assertEqual(p.returncode, 2)
