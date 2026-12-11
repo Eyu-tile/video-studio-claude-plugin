@@ -24,6 +24,7 @@ import getpass
 import os
 import platform
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -42,6 +43,8 @@ PROVIDERS = {
     "dropbox": ("DROPBOX_TOKEN", "list Dropbox shared folders without downloading the zip (vs learn)",
                 "dropbox.com/developers/apps → your app → Generate access token"),
     # stock media (free)
+    "frameio": ("FRAMEIO_TOKEN", "upload finished ads to Frame.io (legacy accounts; Adobe accounts: vs frameio login)",
+                "developer.frame.io → Developer tokens"),
     "pexels": ("PEXELS_API_KEY", "stock video and photos", "pexels.com/api"),
     "pixabay": ("PIXABAY_API_KEY", "stock video, photos, music", "pixabay.com/api/docs"),
     "unsplash": ("UNSPLASH_ACCESS_KEY", "stock photos", "unsplash.com/developers"),
@@ -93,8 +96,8 @@ def write_env(path, data):
 def detect_project(explicit):
     """--project, else the folder name when the current directory is inside <...>/projects/<name>/."""
     if explicit:
-        if not re.fullmatch(r"[A-Za-z0-9._-]+", explicit):
-            die("project name may only use letters, digits, '.', '_' and '-'")
+        if not re.fullmatch(r"[A-Za-z0-9._-][A-Za-z0-9 ._-]*", explicit) or explicit.strip(".") == "":
+            die("project name may only use letters, digits, spaces, '.', '_' and '-'")
         return explicit
     parts = Path.cwd().resolve().parts
     for i in range(len(parts) - 2, -1, -1):
@@ -180,7 +183,7 @@ def cmd_ask(a, project):
             return
     v = dialog(a.provider, project)
     if v is None:
-        target = f" --project {project}" if project else ""
+        target = f" --project {shlex.quote(project)}" if project else ""
         die(f"no pop-up window is available here (no desktop session). Ask the person to run this in their "
              f"own terminal, where the key is typed hidden:\n  ! vs keys set {a.provider}{target}\n"
              f"In a Claude Code cloud session, use the secure credential form instead (the key is attached by "
@@ -214,7 +217,7 @@ def cmd_check(a, project):
     if v:
         print(f"{a.provider}: available ({src}, {mask(v)})")
         return
-    hint = f" --project {project}" if project else ""
+    hint = f" --project {shlex.quote(project)}" if project else ""
     print(f"{a.provider}: missing. Ask for it with:  vs keys ask {a.provider}{hint}")
     sys.exit(1)
 

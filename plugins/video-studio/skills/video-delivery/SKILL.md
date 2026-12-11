@@ -1,6 +1,6 @@
 ---
 name: video-delivery
-description: Deliver approved videos straight into the client's or producer's Google Drive folder, at any size, with nothing stored on their computer - one folder per ad or video, named after it, holding the latest version of every hook, size and cut, checked at full size in Drive and logged. Uses the Google Drive connector plus a one-time Apps Script (vs deliver). Use for "approved, deliver", "push it to Drive", "put the finals in the client folder", "upload the ads to Drive", "set up Drive delivery", or when a finished video has been approved and should be handed over.
+description: Deliver approved videos straight into the client's or producer's Google Drive folder, at any size, with nothing stored on their computer - one folder per ad or video, named after it, holding the latest version of every hook, size and cut, checked at full size in Drive and logged. Uses the Google Drive connector plus a one-time Apps Script (vs deliver). Use for "approved, deliver", "push it to Drive", "put the finals in the client folder", "upload the ads to Drive", "set up Drive delivery", "push it to Frame.io", "Frame.io review link", or when a finished video has been approved and should be handed over.
 ---
 
 # Drive delivery
@@ -55,6 +55,25 @@ its id: `vs deliver inbox <client> <id>`.
 
 A second delivery for the same video reuses the same folder name, so the new files land beside the old ones. If the
 old ones should go, ask the person to remove them, or ask before trashing them yourself.
+
+## Frame.io instead of (or as well as) Drive
+
+When the person says Frame.io:
+
+```bash
+vs frameio upload out/<final files> --project "<Frame.io project>" --folder-name <TASK CODE> --share
+```
+
+This uploads the latest version of each hook and size into a folder named after the task code, and prints a review
+link that the client can comment on (downloads off). Give the person that link and log it with `vs task`.
+
+The first time on a machine, `vs frameio projects` tells you whether a sign-in exists:
+- **Adobe-managed Frame.io account:** the person runs `vs frameio login --client-id <id>` once. The id comes from an
+  "OAuth Single Page App" credential with the Frame.io API in the Adobe Developer Console, with redirect URI
+  `http://localhost:8765/callback`.
+- **Legacy account:** `vs keys ask frameio` stores a developer token. Never ask for it in chat.
+
+Upload only approved versions; Frame.io storage counts against their plan.
 
 ## Safety
 - Requests and answers are plain files in the person's own Drive. The script only makes upload links for new files

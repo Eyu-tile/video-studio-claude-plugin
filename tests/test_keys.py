@@ -85,6 +85,56 @@ class KeysTest(unittest.TestCase):
         out = self.keys("list", "--project", "acme").stdout
         self.assertIn("…aaaa", out)
 
+    def test_project_name_with_a_space(self):
+        """`vs new "spring ad"` is allowed, so its keys must be reachable by the command `vs keys` itself prints."""
+        p = self.keys("check", "openai", "--project", "spring ad", ok=False)
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("--project 'spring ad'", p.stdout)
+        self.keys("set", "openai", "--project", "spring ad", stdin=SECRET_A + "\n")
+        self.assertIn("project spring ad", self.keys("check", "openai", "--project", "spring ad").stdout)
+        self.assertNotEqual(self.keys("check", "openai", "--project", "..", ok=False).returncode, 0)
+
+    def test_stock_search_sees_keys_saved_by_vs_keys(self):
+        """`vs fetch search` must use the key `vs keys set` saved (project key, $VS_KEYS_DIR machine key)."""
+        ws = self.tmp / "video-studio"
+        (ws / "projects" / "acme").mkdir(parents=True)
+        self.keys("set", "pexels", "--project", "acme", stdin=SECRET_A + "\n")
+        self.keys("set", "pixabay", stdin=SECRET_G + "\n")
+        env = {**self.env, "VS_WORKSPACE": str(ws), "VS_PEXELS_BASE": "http://127.0.0.1:9",
+               "VS_PIXABAY_BASE": "http://127.0.0.1:9", "HOME": str(self.tmp / "home")}
+        p = subprocess.run([sys.executable, str(TOOLS / "assets.py"), "search", "car", "--type", "video",
+                            "--provider", "pexels,pixabay", "--project", "acme"], capture_output=True, text=True,
+                           env=env, cwd=self.tmp)
+        self.assertNotIn("no API key", p.stdout + p.stderr)
+        self.assertIn("pexels: cannot reach", p.stdout + p.stderr)    # it tried, with the key
+
+    def test_refused_key_message_is_readable(self):
+        import http.server
+        import threading
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(401)
+                self.end_headers()
+                self.wfile.write(b"Unauthorized")
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            sys.path.insert(0, str(TOOLS))
+            import assets
+            with self.assertRaises(RuntimeError) as cm:
+                assets.http_json(f"http://127.0.0.1:{srv.server_port}/videos/search")
+        finally:
+            srv.shutdown()
+            srv.server_close()
+        msg = str(cm.exception)
+        self.assertNotIn("b'", msg)
+        self.assertIn("Unauthorized", msg)
+        self.assertIn("vs keys set", msg)
+
 
 if __name__ == "__main__":
     unittest.main()

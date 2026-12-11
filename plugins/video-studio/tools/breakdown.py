@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from vs_common import GRADES, detect_cuts, die, fmt_ts, need, need_numpy, probe, save_json  # noqa: E402
+from vs_common import ASPECTS, GRADES, detect_cuts, die, fmt_ts, need, need_numpy, probe, save_json  # noqa: E402
 
 AW = 160  # analysis width (px)
 
@@ -274,7 +274,7 @@ def main():
 
     # Remake template: one slot per shot with its length, move, grade and transition.
     W = info["width"]
-    aspect = min({"16:9": 16 / 9, "9:16": 9 / 16, "1:1": 1.0, "4:5": 0.8}.items(),
+    aspect = min(((k, w / h) for k, (w, h) in ASPECTS.items()),   # every frame vs render makes (4:3 archive film too)
                  key=lambda kv: abs(kv[1] - W / max(info["height"], 1)))[0]
     segs = []
     for s in shots:

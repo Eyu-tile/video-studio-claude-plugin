@@ -219,7 +219,7 @@ def cmd_render(a):
     paths = cmd_split(a)
     out = Path(a.render_out)
     out.mkdir(parents=True, exist_ok=True)
-    vs = Path(__file__).resolve().parent.parent / "bin" / "vs"
+    vs = Path(__file__).resolve().parent.parent / "cli" / "vs"
     for hook, p in zip(ad["hooks"], paths):
         extra = [x.replace("{hook}", hook).replace("{HOOK}", hook.upper()).replace("{h}", hook.lower()) for x in a.rest]
         dest = out / f"{ad.get('name', 'ad')}_{hook}.mp4"

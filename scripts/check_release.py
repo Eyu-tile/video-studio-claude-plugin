@@ -26,7 +26,7 @@ REQUIRED = ["LICENSE", "README.md", "CHANGELOG.md", "SECURITY.md", "SUPPORT.md",
             "docs/CONFIGURATION.md", "docs/TROUBLESHOOTING.md", "docs/EVALUATION.md",
             ".claude-plugin/marketplace.json", "plugins/video-studio/.claude-plugin/plugin.json",
             "plugins/video-studio/addons.json", "plugins/video-studio/THIRD_PARTY_NOTICES.md",
-            "plugins/video-studio/bin/vs", "plugins/video-studio/hooks/hooks.json"]
+            "plugins/video-studio/cli/vs", "plugins/video-studio/hooks/hooks.json"]
 SECRETS = [
     (r"-----BEGIN (RSA |EC |OPENSSH |)PRIVATE KEY-----", "private key"),
     (r"\bsk-(ant-|proj-)?[A-Za-z0-9_-]{24,}", "API key (sk-...)"),
@@ -41,13 +41,14 @@ BINARY = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".mp3", ".wav", ".mp4", ".mo
 
 
 # What a release contains (scripts/build_release.sh zips exactly these); only they are checked.
-RELEASE = (".claude-plugin/", "plugins/", "docs/", "examples/", "LICENSE", "README.md", "CHANGELOG.md", "SECURITY.md",
-           "SUPPORT.md")
+RELEASE = (".claude-plugin/", "plugins/", "docs/", "examples/", "install/", "LICENSE", "README.md", "CHANGELOG.md",
+           "SECURITY.md", "SUPPORT.md", "PRIVACY.md", "START HERE.md", "Install Video Studio.command", "Install Video Studio.bat",
+           "Install Video Studio (Linux).sh")
 
 
 def tracked():
     out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"], capture_output=True, text=True, check=True).stdout
-    return [ROOT / p for p in out.split("\0") if p and (p.startswith(RELEASE[:4]) or p in RELEASE[4:])]
+    return [ROOT / p for p in out.split("\0") if p and (p.startswith(RELEASE[:5]) or p in RELEASE[5:])]
 
 
 def front_matter(path):
@@ -70,6 +71,13 @@ def main():
     mv = [p["version"] for p in market["plugins"] if p["name"] == plugin["name"]]
     if mv != [v]:
         errors.append(f"version: plugin.json {v} vs marketplace.json {mv}")
+    codex = PLUGIN / ".codex-plugin" / "plugin.json"
+    if codex.exists():
+        cv = json.loads(codex.read_text()).get("version")
+        if cv != v:
+            errors.append(f"version: .claude-plugin/plugin.json {v} vs .codex-plugin/plugin.json {cv}")
+    else:
+        errors.append("missing plugins/video-studio/.codex-plugin/plugin.json (the Codex manifest)")
     if not re.fullmatch(r"\d+\.\d+\.\d+", v):
         errors.append(f"version {v} is not MAJOR.MINOR.PATCH")
     ch = (ROOT / "CHANGELOG.md").read_text() if (ROOT / "CHANGELOG.md").exists() else ""
@@ -78,6 +86,18 @@ def main():
         errors.append(f"CHANGELOG.md: top entry is {top.group(1) if top else 'missing'}, plugin is {v}")
     if "LICENSE" not in plugin.get("license", "") and "LicenseRef" not in plugin.get("license", ""):
         errors.append("plugin.json license should name the commercial licence (LicenseRef-...)")
+
+    # installers and licence defaults
+    for f in ("install/install.sh", "install/install.ps1", "START HERE.md", "Install Video Studio.command",
+              "Install Video Studio.bat", "Install Video Studio (Linux).sh"):
+        if not (ROOT / f).exists():
+            errors.append(f"missing installer file: {f}")
+    try:
+        lic = json.loads((PLUGIN / "defaults" / "license.json").read_text())
+        if lic.get("provider") not in ("", "lemonsqueezy", "gumroad"):
+            errors.append(f"defaults/license.json: unknown provider {lic.get('provider')!r}")
+    except (OSError, ValueError) as e:
+        errors.append(f"defaults/license.json unreadable: {e}")
 
     # required files
     for f in REQUIRED:

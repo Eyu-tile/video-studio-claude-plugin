@@ -509,7 +509,7 @@ def cmd_preview(a):
     tmp_edl = target / f"preview_{present.slug(v['name'])}.edl.json"
     apply_one(edl, rows, tmp_edl, proj, ws)
     out = Path(a.out) if a.out else target / f"preview_{present.slug(v['name'])}.mp4"
-    vs = Path(__file__).resolve().parent.parent / "bin" / "vs"
+    vs = Path(__file__).resolve().parent.parent / "cli" / "vs"
     r = subprocess.run([str(vs), "render", str(tmp_edl), "-o", str(out), "--preview", "--since", "none"])
     if r.returncode != 0:
         die("preview render failed")

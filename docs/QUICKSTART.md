@@ -3,6 +3,11 @@
 You talk to Claude; Claude runs the `vs` toolkit. You approve the plan before anything is rendered,
 and you review the result on a page made for comments.
 
+## 0. Working for brands?
+
+`vs brand new "Acme"` then `vs brand job "Acme" "<brief>"`: every ad gets its own task, project and session.
+Inside it, the steps below run the same. For a single project without brands, start at step 1.
+
 ## 1. Make a workspace and a project
 
 In the folder (ideally a git repository) where you keep a client's or brand's work:

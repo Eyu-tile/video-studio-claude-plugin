@@ -32,6 +32,7 @@ Providers' terms: Pexels / Pixabay / Unsplash licences allow free commercial use
 licences: the ledger records each one, and NC/ND licences are excluded by default.
 """
 import argparse
+import filecmp
 import getpass
 import json
 import os
@@ -82,14 +83,17 @@ def base(p):
     return os.environ.get(f"VS_{p.upper()}_BASE", BASE[p]).rstrip("/")
 
 
-def load_keys():
+def load_keys(project=None):
+    """Stock keys the way `vs keys` stores them: project key, then environment, then machine-wide ($VS_KEYS_DIR)."""
+    import keys as vskeys
     keys = {}
     if KEYS_FILE.exists():
         for line in KEYS_FILE.read_text().splitlines():
             if "=" in line and not line.strip().startswith("#"):
                 k, v = line.split("=", 1)
                 keys[k.strip()] = v.strip().strip('"')
-    return {p: os.environ.get(env) or keys.get(env) for p, env in KEY_ENV.items()}
+    project = project or vskeys.detect_project(None)
+    return {p: vskeys.resolve(p, project)[0] or os.environ.get(env) or keys.get(env) for p, env in KEY_ENV.items()}
 
 
 def http_json(url, headers=None, params=None):
@@ -106,7 +110,10 @@ def http_json(url, headers=None, params=None):
                 ra = e.headers.get("Retry-After") if e.headers else None
                 time.sleep(min(float(ra), 60) if ra and ra.strip().isdigit() else 2 * (attempt + 1))
                 continue
-            raise RuntimeError(f"HTTP {e.code} from {urllib.parse.urlsplit(url).netloc}: {e.read()[:200]!r}")
+            body = " ".join(e.read()[:200].decode("utf-8", "replace").split())
+            hint = " (the API key was refused: check it with `vs keys check`, replace it with `vs keys set`)" \
+                if e.code in (401, 403) or "api key" in body.lower() else ""
+            raise RuntimeError(f"HTTP {e.code} from {urllib.parse.urlsplit(url).netloc}: {body}{hint}")
         except urllib.error.URLError as e:
             raise RuntimeError(f"cannot reach {urllib.parse.urlsplit(url).netloc}: {e.reason}")
 
@@ -668,7 +675,7 @@ def contact_sheet(results, out_png):
 
 # ---------- commands ----------
 def cmd_search(a):
-    keys = load_keys()
+    keys = load_keys(getattr(a, "project", None))
     kind = a.type
     provs = PROVIDERS[kind] if a.provider == "auto" else a.provider.split(",")
     results, notes = [], []
@@ -795,7 +802,7 @@ def cmd_get(a):
     if not a.numbers:
         die("which results? e.g. vs fetch get <results.json> 2 5")
     by_n = {r["n"]: r for r in data["results"]}
-    keys = load_keys()
+    keys = load_keys(getattr(a, "project", None))
     target = {"sd": 720, "hd": 1080, "4k": 2160}[a.quality]
     for n_ in a.numbers:
         r = by_n.get(n_)
@@ -956,7 +963,8 @@ def place(src, folder, mode):
     folder.mkdir(parents=True, exist_ok=True)
     dest = folder / src.name
     i = 1
-    while dest.exists() and not dest.samefile(src):
+    # the same file added again (a re-run, or the same zip twice) is the one already there, not a numbered copy
+    while dest.exists() and not dest.samefile(src) and not filecmp.cmp(dest, src, shallow=False):
         dest = folder / f"{src.stem}_{i}{src.suffix}"
         i += 1
     if dest.exists():

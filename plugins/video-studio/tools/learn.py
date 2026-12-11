@@ -420,6 +420,9 @@ def strip(lib, it, label, n, out):
 def cmd_source(a):
     d = lib_dir(a.library)
     srcs = jload(d / "sources.json", [])
+    if "://" not in a.link and not Path(a.link).expanduser().exists():
+        die(f"not found: {a.link} (a local folder or file: check the path, or that the drive is mounted; "
+            "links start with https://)")
     prov = detect(a.link) if a.provider == "auto" else a.provider
     if prov not in ADAPTERS:
         die(f"provider must be one of: {', '.join(ADAPTERS)}")

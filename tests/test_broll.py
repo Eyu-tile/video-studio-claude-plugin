@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VS = ROOT / "plugins" / "video-studio" / "bin" / "vs"
+VS = ROOT / "plugins" / "video-studio" / "cli" / "vs"
 
 
 def ff(*args):
@@ -111,6 +111,25 @@ class BrollTest(unittest.TestCase):
         segs = json.loads(new.read_text())["segments"]
         self.assertEqual([Path(s["src"]).stem for s in segs], ["talk", "clinic_cryo", "field_weed", "bottle_macro"])
         self.assertAlmostEqual(sum(s["end"] - s["start"] for s in segs), 8.0, places=2)
+
+    def test_4_swaps_do_not_repeat_the_same_footage(self):
+        raw = self.proj / "raw"
+        edl = self.proj / "work" / "edl_weeds.json"
+        edl.write_text(json.dumps({"segments": [
+            {"src": str(raw / "kid_tears.mp4"), "start": 0, "end": 2, "mute": True},
+            {"src": str(raw / "bottle_macro.mp4"), "start": 0, "end": 2, "mute": True},
+            {"src": str(raw / "clinic_cryo.mp4"), "start": 0, "end": 2, "mute": True}]}))
+        tx = self.tmp / "tx_weeds.json"
+        tx.write_text(json.dumps({"words": words("pulling a weed from a field", 0.1, 0.3)
+                                  + words("the weed root in the field", 2.1, 0.3)
+                                  + words("pull every weed in the field", 4.1, 0.3)}))
+        changes = self.tmp / "changes_weeds.json"
+        self.vs("broll", "suggest", edl, "--project", "ad", "--transcript", tx, "--changes", changes)
+        rows = json.loads(changes.read_text())
+        uses = [(r["src_name"], r["in"]) for r in rows]
+        self.assertEqual(uses[:2], [("field_weed", 0.0), ("field_weed", 2.0)])   # 4 s clip: two fresh 2 s parts
+        self.assertEqual(len(uses), len(set(uses)))                              # never the same frames twice
+        self.assertNotIn(("field_weed", 0.0), uses[2:])
 
     def test_3_errors(self):
         self.assertNotEqual(self.vs("library", "search", "--project", "nope", "x", ok=False).returncode, 0)

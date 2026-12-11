@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins" / "video-studio"
-VS = PLUGIN / "bin" / "vs"
+VS = PLUGIN / "cli" / "vs"
 
 
 def run(*args, env=None, ok=True):

@@ -6,10 +6,12 @@ run with full agent permissions.
 
 ## Included in this plugin
 
-Original (MIT): `video-edit`, `video-captions`, `video-repurpose`, `video-montage`, `video-multicam`,
-`video-screencast`, `video-audio`, `video-color`, `video-export`, `video-style-guide`, `motion-graphics`,
-`video-qa`, `video-nle-handoff`, `video-setup`; agents `edit-planner`, `footage-logger`, `motion-designer`,
-`video-qa-reviewer`; the `vs` CLI.
+Original (Video Studio commercial licence, see LICENSE): `video-edit`, `video-captions`, `video-repurpose`,
+`video-montage`, `video-multicam`, `video-screencast`, `video-audio`, `video-color`, `video-export`,
+`video-style-guide`, `motion-graphics`, `video-qa`, `video-nle-handoff`, `video-setup`, `video-assets`,
+`video-music`, `video-sound-design`, `video-breakdown`, `video-translate`, `video-review`, `video-delivery`,
+`ai-presenter`, `ugc-ads`, `social-post`, `brand-studio`, `task-history`, `feedback-learning`, `library-learning`;
+agents `edit-planner`, `footage-logger`, `broll-researcher`, `motion-designer`, `video-qa-reviewer`; the `vs` CLI.
 
 Bundled (v0.9.19): `hyperframes`, `hyperframes-cli`, `hyperframes-registry`, `media-use`, `reverse-any-video`, `style-sampling` from
 [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes) (~74.6k ★, Apache-2.0).

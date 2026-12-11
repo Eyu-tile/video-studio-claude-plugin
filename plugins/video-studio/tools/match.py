@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Match a reference: measure how a draft differs from a reference video, in numbers, with what to change.
 
-  vs match refs/ref.mp4 out/draft.mp4 [-o work/match.json] [--windows 6] [--threshold 0.3]
+  vs match refs/ref.mp4 out/draft.mp4 [-o work/match.json (default: beside --edl / the project's work/)] [--windows 6] [--threshold 0.3]
 
 Both videos are measured the same way (numpy + ffmpeg, no models):
   pace     cuts, shot length (median / 90th percentile), cuts per 10 s, when the first cut lands (the hook)
@@ -145,7 +145,7 @@ def main():
     ap = argparse.ArgumentParser(prog="vs match", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("reference")
     ap.add_argument("draft")
-    ap.add_argument("-o", "--out", default="work/match.json")
+    ap.add_argument("-o", "--out", help="report (default: match.json next to --edl, else in the draft's project work/)")
     ap.add_argument("--windows", type=int, default=6)
     ap.add_argument("--threshold", type=float, default=0.3, help="cut detection sensitivity (ffmpeg scene score)")
     ap.add_argument("--edl", help="the draft's EDL: use its exact cut times instead of detecting them")
@@ -153,6 +153,9 @@ def main():
     ap.add_argument("--strength", type=float, default=0.8, help="how far --lut moves the colour (0..1)")
     a = ap.parse_args()
     need("ffmpeg")
+    if not a.out:  # keep the report in the project's work/, wherever the command is run from
+        d = Path(a.edl or a.draft).parent
+        a.out = str((d.parent / "work" if d.name == "out" else d) / "match.json")
     for p in (a.reference, a.draft):
         if not Path(p).exists():
             die(f"not found: {p}")

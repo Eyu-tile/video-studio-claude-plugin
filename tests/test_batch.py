@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VS = ROOT / "plugins" / "video-studio" / "bin" / "vs"
+VS = ROOT / "plugins" / "video-studio" / "cli" / "vs"
 
 FAKE = r'''#!/usr/bin/env python3
 import json, os, sys
@@ -120,6 +120,19 @@ class BatchTest(unittest.TestCase):
         empty = self.tmp / "e.md"
         empty.write_text("# Title only\n")
         self.assertNotEqual(self.vs("batch", "plan", empty, ok=False).returncode, 0)          # no ad with a brief
+
+    def test_missing_claude_command_is_a_clear_error(self):
+        self.vs("batch", "plan", self.tmp / "brief.md", "--prefix", "MC", "--name", "mc")
+        bj = self.ws / "batch" / "mc" / "batch.json"
+        self.vs("batch", "setup", bj)
+        env = {**self.env, "VS_CLAUDE_CMD": str(self.tmp / "no-such-claude")}
+        self.assertIn("(dry run)", self.vs("batch", "run", bj, "--dry-run", env=env).stdout)
+        for args in (("run", bj), ("continue", bj, "MC01", "go")):
+            p = self.vs("batch", *args, ok=False, env=env)
+            self.assertNotEqual(p.returncode, 0)
+            self.assertNotIn("Traceback", p.stderr)
+            if args[0] == "run":
+                self.assertIn("was not found", p.stderr)
 
 
 if __name__ == "__main__":

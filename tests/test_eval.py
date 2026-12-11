@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VS = ROOT / "plugins" / "video-studio" / "bin" / "vs"
+VS = ROOT / "plugins" / "video-studio" / "cli" / "vs"
 
 
 class EvalTest(unittest.TestCase):

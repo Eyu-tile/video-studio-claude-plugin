@@ -16,7 +16,7 @@
       "name": "AI generation (Higgsfield)",
       "summary": "AI presenters, talking heads, b-roll, stills and voice generated inside Higgsfield, tracked as jobs and pulled back into the edit. Every generation's cost and outcome is remembered (vs spend) so budgets hold and the next prompt starts from what worked.",
       "needs": "Your own Higgsfield account, connected in Claude Code (/connect-higgsfield). Generations bill that account.",
-      "setup": "/connect-higgsfield in Claude Code, then `vs higgsfield list`",
+      "setup": "`/connect-higgsfield` in Claude Code, then `vs higgsfield list`",
       "skills": [
         "ai-presenter"
       ],
@@ -135,7 +135,7 @@
       "name": "HyperFrames motion graphics",
       "summary": "HTML-to-video motion graphics, 450 ready-made blocks, and rebuilding any video as an editable project. Third-party (HeyGen, Apache-2.0); its CLI sends usage telemetry unless disabled.",
       "needs": "Node 22+ (npx downloads the HyperFrames CLI on first use).",
-      "setup": "vs setup, then `npx hyperframes telemetry disable` if you want no telemetry",
+      "setup": "`vs setup`, then `npx hyperframes telemetry disable` if you want no telemetry",
       "skills": [
         "hyperframes",
         "hyperframes-cli",

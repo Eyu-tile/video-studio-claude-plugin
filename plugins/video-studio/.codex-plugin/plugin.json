@@ -1,0 +1,30 @@
+{
+  "name": "video-studio",
+  "version": "3.3.0",
+  "description": "Video Studio by Nexa: an agentic video-editing toolkit for Codex and Claude Code. Plan, cut, render, caption, grade, mix, QA and export any video from raw footage, with review and timeline pages for fast client revisions, per-client lessons and task history. Optional add-ons connect your own AI generation, voice, stock, Drive and social accounts.",
+  "keywords": [
+    "video",
+    "editing",
+    "ads",
+    "captions",
+    "ffmpeg"
+  ],
+  "skills": "./skills",
+  "hooks": "./hooks/hooks.json",
+  "interface": {
+    "displayName": "Video Studio by Nexa",
+    "shortDescription": "Agentic video editing: plan, cut, render, check and revise any video.",
+    "longDescription": "Your editor inside the agent: it understands footage, plans the cut and waits for approval, renders deterministically with FFmpeg, checks its own work, and turns notes into the next version. One folder per brand; every new ad gets its own session.",
+    "developerName": "Nexa IT Solution",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Set up video editing",
+      "New ad for my brand",
+      "Edit raw/ into a 30-second vertical ad"
+    ]
+  }
+}

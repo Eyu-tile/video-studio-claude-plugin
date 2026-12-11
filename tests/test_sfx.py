@@ -88,7 +88,7 @@ class SfxTest(unittest.TestCase):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def vs(self, *args):
-        return sh(PLUGIN / "bin" / "vs", *args, env=self.env)
+        return sh(PLUGIN / "cli" / "vs", *args, env=self.env)
 
     def plan(self, *extra, name="plan.json"):
         self.vs("sfx", "plan", "--edl", "edl.json", "--library", "lib", "--library-only", "-o", name, *extra)

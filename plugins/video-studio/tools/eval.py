@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from vs_common import die, load_json, need, probe, save_json, timeline  # noqa: E402
 
 PLUGIN = Path(__file__).resolve().parent.parent
-VS = PLUGIN / "bin" / "vs"
+VS = PLUGIN / "cli" / "vs"
 DEFAULT_SUITE = PLUGIN / "eval" / "suite"
 
 

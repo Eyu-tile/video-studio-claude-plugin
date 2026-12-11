@@ -61,3 +61,13 @@ Video Studio itself sends no telemetry. It only contacts the services you use: f
 you search them, the add-on services you connect, and package registries during `vs setup`. The
 third-party HyperFrames CLI sends usage telemetry unless you run `npx hyperframes telemetry disable`
 (see `plugins/video-studio/THIRD_PARTY_NOTICES.md`).
+
+### Install, licence and first run
+
+| Variable | Default | What it does |
+|---|---|---|
+| `VS_LICENSE_KEY` | - | licence key for cloud/CI containers: checked without taking a seat |
+| `VS_LICENSE_FILE` | `~/.config/video-studio/license.json` | where this machine's activation is kept (0600) |
+| `VS_AUTO_SETUP` | `1` | `0` stops the session hook from installing the toolchain on first run |
+| `VS_STATE_DIR` | `~/.cache/video-studio` | first-run setup markers and log (`setup-<version>.log`) |
+| `VS_HOME` | `~/.video-studio` | where the installer keeps the plugin (`<version>/`) |

@@ -2,7 +2,7 @@
 """Visual QA: does the picture make sense, shot by shot? Run on the render before anyone sees it.
 
   vs qa visual work/edl.json --video out/draft.mp4 [--transcript work/tx_draft.json] [--project P]
-        [--brand B] [--min-broll 3] [-o work/qa_visual]
+        [--brand B] [--min-broll 3] [-o <edl folder>/qa_visual]
 
 It makes, for every shot, a sheet of three frames taken from the RENDER (so captions, overlays and
 grades are visible) with the words spoken over it, plus one board of all shots, and a review.md that
@@ -105,14 +105,14 @@ def main():
     ap.add_argument("--project", help="project with a library index (vs library index) for b-roll relevance")
     ap.add_argument("--brand", help="brand whose lessons set the b-roll minimum (broll_min)")
     ap.add_argument("--min-broll", type=float, help="b-roll shorter than this is flagged (default: brand lesson)")
-    ap.add_argument("-o", "--out", default="work/qa_visual")
+    ap.add_argument("-o", "--out", help="output folder (default: qa_visual/ next to the EDL, i.e. the project's work/)")
     a = ap.parse_args(sys.argv[2:] if len(sys.argv) > 1 and sys.argv[1] == "visual" else sys.argv[1:])
     need("ffmpeg")
     edl = load_json(a.edl)
     video = Path(a.video)
     if not video.exists():
         die(f"not found: {video}")
-    out = Path(a.out)
+    out = Path(a.out) if a.out else Path(a.edl).parent / "qa_visual"
     out.mkdir(parents=True, exist_ok=True)
     words = []
     if a.transcript:

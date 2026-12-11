@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VS = ROOT / "plugins" / "video-studio" / "bin" / "vs"
+VS = ROOT / "plugins" / "video-studio" / "cli" / "vs"
 sys.path.insert(0, str(ROOT / "plugins" / "video-studio" / "tools"))
 import splice  # noqa: E402
 

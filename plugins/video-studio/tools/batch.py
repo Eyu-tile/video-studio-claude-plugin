@@ -23,6 +23,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -33,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from vs_common import die, load_json, save_json  # noqa: E402
 import present  # noqa: E402  (workspace, slug)
 
-VS = Path(__file__).resolve().parent.parent / "bin" / "vs"
+VS = Path(__file__).resolve().parent.parent / "cli" / "vs"
 
 STAGE_TEXT = {
     "plan": ("Work up to the FIRST approval gate only: understand the brief and the footage, then write the edit plan "
@@ -129,8 +130,12 @@ def cmd_setup(a):
     print(f"ready: vs batch run {a.batch} --stage plan")
 
 
-def claude_cmd():
-    return shlex.split(os.environ.get("VS_CLAUDE_CMD", "claude"))
+def claude_cmd(check=True):
+    cmd = shlex.split(os.environ.get("VS_CLAUDE_CMD", "claude"))
+    if check and (not cmd or not shutil.which(cmd[0])):
+        die(f"the Claude Code command '{cmd[0] if cmd else ''}' was not found: batch runs drive headless Claude Code "
+            "sessions; install Claude Code (https://claude.com/claude-code) or set VS_CLAUDE_CMD to its command")
+    return cmd
 
 
 def prompt_for(b, it, stage, ws):
@@ -143,7 +148,7 @@ def prompt_for(b, it, stage, ws):
 
 
 def run_one(b, it, a, ws, logs):
-    args = [*claude_cmd(), "-p", prompt_for(b, it, a.stage, ws), "--output-format", "json"]
+    args = [*claude_cmd(check=False), "-p", prompt_for(b, it, a.stage, ws), "--output-format", "json"]
     if a.max_turns:
         args += ["--max-turns", str(a.max_turns)]
     if a.permission_mode:
@@ -183,6 +188,8 @@ def cmd_run(a):
     missing = [it["code"] for it in items if not (ws / "projects" / it["project"]).exists()]
     if missing and not a.dry_run:
         die(f"not set up: {', '.join(missing)} (vs batch setup {a.batch})")
+    if not a.dry_run:
+        claude_cmd()
     print(f"running {len(items)} item(s), stage {a.stage}, {a.parallel} at a time" + (" (dry run)" if a.dry_run else ""))
     with ThreadPoolExecutor(max_workers=max(1, a.parallel)) as ex:
         for it, r in ex.map(lambda it: run_one(b, it, a, ws, logs), items):

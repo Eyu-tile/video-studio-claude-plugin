@@ -79,6 +79,9 @@ def facts(spec, today=None):
             errs.append(f"cards[{k}]: a code card needs \"code\"")
         if c.get("type") == "countdown" and not spec.get("ends"):
             errs.append(f"cards[{k}]: a countdown card needs \"ends\"")
+        if c.get("type") in ("price-drop", "saving") and "sale_price" in out and out["sale_price"] >= out["price"]:
+            errs.append(f"cards[{k}]: a {c['type']} card needs a discount (\"discount_pct\", or a \"sale_price\" "
+                        f"below \"price\")")
     if errs:
         die("offer spec problems:\n  " + "\n  ".join(errs))
     return out
@@ -97,6 +100,9 @@ def cards(spec, f, total):
             t["font"] = font
         if t["end"] - t["start"] > 0.1:
             out.append(t)
+        else:
+            print(f"warning: \"{text.splitlines()[0][:24]}\" at {at:.2f}s is past the end of the edit ({total:.2f}s): "
+                  f"not added; move its \"at\" earlier", file=sys.stderr)
 
     off = f"-{f['discount_pct']:g}%" if f.get("discount_pct") else ""
     for c in spec.get("cards", []):
@@ -140,7 +146,10 @@ def main():
     p.add_argument("--today")
     a = ap.parse_args()
     spec = load_json(a.spec)
-    today = dt.date.fromisoformat(a.today) if a.today else None
+    try:
+        today = dt.date.fromisoformat(a.today) if a.today else None
+    except ValueError:
+        die(f"--today {a.today}: use YYYY-MM-DD")
     f = facts(spec, today)
     if a.cmd == "check":
         print(json.dumps(f, indent=1, ensure_ascii=False))

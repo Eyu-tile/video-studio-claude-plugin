@@ -116,6 +116,13 @@ class LearnTest(unittest.TestCase):
         self.assertTrue(all(x.get("sampled") and x.get("duration") for x in inv), inv)
         self.assertEqual(len(list((self.tmp / "cache" / "Net" / "frames").glob("*/*.jpg"))), 8)
 
+    def test_missing_local_path_is_refused(self):
+        r = self.vs("source", "Typo", str(self.tmp / "no such folder"), ok=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("not found", r.stderr)
+        self.assertFalse((self.res("Typo") / "sources.json").exists()
+                         and json.loads((self.res("Typo") / "sources.json").read_text()))
+
     def test_detect_and_parsers(self):
         self.assertEqual(learn.detect("https://drive.google.com/drive/folders/abc123"), "gdrive")
         self.assertEqual(learn.detect("https://next.frame.io/share/x/y"), "frameio")

@@ -1,0 +1,9 @@
+{
+  "provider": "",
+  "product_id": "",
+  "store_url": "",
+  "check_days": 14,
+  "grace_days": 30,
+  "max_uses": 0,
+  "_comment": "Seller: set provider to lemonsqueezy or gumroad and product_id to your product's id before building a release (scripts/build_release.sh --license ...). An empty provider turns the licence check off."
+}

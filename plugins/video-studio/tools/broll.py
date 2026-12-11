@@ -81,16 +81,22 @@ def cmd_suggest(a):
     ranker = library.Ranker(clips)
     used = [library.ref_of(Path(s["src"]), proj, ws) for s in edl["segments"]]
     results, changes = [], []
+    picked = {}   # ref -> where its unused part starts, for clips this change list already puts in another shot
     for sl in slots(edl, words, a.all):
-        elsewhere = {u for i, u in enumerate(used) if i != sl["seg"]}
+        elsewhere = {u for i, u in enumerate(used) if i != sl["seg"]} | set(picked)
         current, best = rank(sl, ranker, elsewhere, proj, ws, a.n)
         r = {**{k: sl[k] for k in ("seg", "t", "d", "said")}, "current": current or {"name": Path(sl["src"]).stem, "score": 0.0,
              "matched": [], "note": "not in the index"}, "suggestions": best}
         results.append(r)
         cs = r["current"]["score"]
-        if best and best[0]["score"] - cs >= a.min_gain:
-            b = best[0]
-            changes.append({"action": "replace", "seg": sl["seg"], "src": b["ref"], "src_name": b["name"], "in": 0,
+        # a clip this list already used elsewhere continues after that use; one with nothing fresh left is skipped
+        fresh = [x for x in best if x["ref"] not in picked
+                 or (x["kind"] == "video" and x["dur"] - picked[x["ref"]] >= sl["d"])]
+        if fresh and fresh[0]["score"] - cs >= a.min_gain:
+            b = fresh[0]
+            start = picked.get(b["ref"], 0.0)
+            picked[b["ref"]] = round(start + sl["d"], 3)
+            changes.append({"action": "replace", "seg": sl["seg"], "src": b["ref"], "src_name": b["name"], "in": start,
                             "why": f"says '{sl['said'][:60]}': {b['name']} matches {', '.join(b['matched'])} "
                                    f"(score {b['score']:.2f} vs {cs:.2f})", "created": len(changes)})
     out = proj / "work" / "broll_suggest.json"

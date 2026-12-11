@@ -1,6 +1,6 @@
 # Video Studio by Nexa
 
-**Agentic video editing for Claude Code.** Claude becomes your editor: it understands your footage
+**Agentic video editing for Claude Code, Codex and Antigravity.** Your agent becomes your editor: it understands your footage
 from transcripts, shots and beats, plans the edit and waits for your approval, renders it
 deterministically with FFmpeg, checks its own work, and turns client feedback into the next version.
 
@@ -33,6 +33,8 @@ deterministically with FFmpeg, checks its own work, and turns client feedback in
 - **Cleaner talking heads and vertical podcasts.** Retakes and false starts found and cut (never when the takes say
   different numbers or names); wide interviews reframed to whoever is speaking, split-screen when two talk.
 - **Hand off anywhere.** Premiere, Resolve and Final Cut timelines, OpenTimelineIO, and CapCut drafts.
+- **A folder per brand, a session per ad.** Ask for a new ad and it gets its own task code, project and session
+  (Claude Code or Codex) that starts on the brief; one board shows every ad.
 - **Memory per client.** Feedback becomes lessons checked on every future edit; each job keeps its full
   history so any session can resume it.
 
@@ -40,7 +42,7 @@ deterministically with FFmpeg, checks its own work, and turns client feedback in
 
 | | |
 |---|---|
-| **33 skills** | editing, captions, audio, colour, music, sound design, multicam, montage, screencast, repurposing, ads, translation, review, delivery and more |
+| **34 skills** | editing, captions, audio, colour, music, sound design, multicam, montage, screencast, repurposing, ads, translation, review, delivery and more |
 | **5 agents** | edit planner, footage logger, b-roll researcher, motion designer, QA reviewer |
 | **`vs` toolkit** | 70+ commands for transcription, planning, b-roll matching, rendering, visual QA, reference matching and export (see [docs/COMMANDS.md](docs/COMMANDS.md)) |
 | **Production at scale** | one ad file for all hooks, batch runs from one brief document, generation budgets and memory |
@@ -51,13 +53,16 @@ The core toolkit runs on your machine and needs **no outside account**.
 
 ## Get started
 
-```bash
-claude plugin marketplace add ./video-studio-3.1.0      # the unzipped release
-claude plugin install video-studio@video-studio-marketplace
-```
+Unzip the release and double-click **Install Video Studio** (`.command` on macOS, `.bat` on Windows,
+`(Linux).sh` on Linux). It adds Video Studio to Claude Code, Codex and Antigravity, asks for your licence key and
+installs the editing tools. Then open your agent and say **"set up a brand called Acme"**.
 
-Then in Claude Code: **"set up video editing"**. Full instructions: [docs/INSTALL.md](docs/INSTALL.md).
+Details, manual install and cloud agents (`vs cloud init`): [docs/INSTALL.md](docs/INSTALL.md).
 Your first edit: [docs/QUICKSTART.md](docs/QUICKSTART.md).
+
+## Privacy
+
+Your footage stays on your machine. What is sent where, and when: [Privacy](PRIVACY.md).
 
 ## Documentation
 

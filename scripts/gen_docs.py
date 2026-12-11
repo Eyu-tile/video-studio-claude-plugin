@@ -22,7 +22,7 @@ def addon_commands():
 
 
 def commands_md():
-    text = subprocess.run([str(PLUGIN / "bin" / "vs"), "help"], capture_output=True, text=True, check=True).stdout
+    text = subprocess.run([str(PLUGIN / "cli" / "vs"), "help"], capture_output=True, text=True, check=True).stdout
     version = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())["version"]
     owners = addon_commands()
     out = ["# Command reference", "",
@@ -60,8 +60,10 @@ def addons_md():
            "and that service's own terms and charges apply. See what is set up on your machine with",
            "`vs addons`, and the details of one with `vs addons show <id>`.", "",
            "| Add-on | What it adds | What it needs | Set up |", "|---|---|---|---|"]
+    cell = lambda s: s.replace("|", "\\|")  # noqa: E731  (a bare | splits a table cell, even inside `code`)
     for a in data["addons"]:
-        out.append(f"| **{a['name']}** (`{a['id']}`) | {a['summary']} | {a['needs']} | `{a['setup']}` |")
+        setup = a["setup"] if "`" in a["setup"] else f"`{a['setup']}`"  # already has its own code spans
+        out.append(f"| **{a['name']}** (`{a['id']}`) | {cell(a['summary'])} | {cell(a['needs'])} | {cell(setup)} |")
     out += ["", "## Skills and commands per add-on", ""]
     for a in data["addons"]:
         bits = []

@@ -57,7 +57,8 @@ Per language: the video, the `.srt`, and a note of lines that need a native chec
 
 ## Paid voice and audio API keys (per project)
 ElevenLabs, HeyGen API, OpenAI and Gemini keys can belong to a different account for each project.
-Before the first paid call in a project, run `vs keys check <provider> --project <P>`:
+These calls bill the person's account: before the first paid call in a project, say which service and what it
+is for, and wait for a yes. Then run `vs keys check <provider> --project <P>`:
 - **available**: run the call through `vs keys exec --project <P> -- <command>` so that project's key is
   in the environment (`$ELEVENLABS_API_KEY`, `$HEYGEN_API_KEY`, `$OPENAI_API_KEY`, `$GEMINI_API_KEY`).
   Never `echo` or print a key.

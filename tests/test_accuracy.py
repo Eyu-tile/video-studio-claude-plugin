@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-VS = ROOT / "plugins" / "video-studio" / "bin" / "vs"
+VS = ROOT / "plugins" / "video-studio" / "cli" / "vs"
 FPS = 30
 # a jump-cut pattern taken from a real 2:35 talking-head edit (in/out points between frames)
 CUTS = [(4.72, 8.98), (9.38, 13.2), (13.56, 15.2), (16.08, 17.74), (18.08, 19.54), (20.24, 21.72), (22.14, 23.68),

@@ -1,6 +1,6 @@
 ---
 name: video-audio
-description: Audio for video edits - clean up noisy or echoey dialogue, level voices, add and duck music, sound effects on cuts and graphics, room tone, platform loudness targets (LUFS), audio-only exports. Use for "the audio is bad", "add music", "add sound effects", "make it louder", "remove background noise", or any mix question.
+description: Audio for video edits - clean up noisy or echoey dialogue, level voices, add and duck music, sound effects on cuts and graphics, room tone, platform loudness targets (LUFS), audio-only exports. Use for "the audio is bad", "the music is too loud", "make it louder", "remove background noise", or any mix question (finding and fitting music: video-music; placing sound effects: video-sound-design).
 ---
 
 # Audio
@@ -52,7 +52,8 @@ numbers in `/video-sound-design` → `references/cue-sheet.md`. Free SFX ship wi
 
 ## Paid voice and audio API keys (per project)
 ElevenLabs, HeyGen API, OpenAI and Gemini keys can belong to a different account for each project.
-Before the first paid call in a project, run `vs keys check <provider> --project <P>`:
+These calls bill the person's account: before the first paid call in a project, say which service and what it
+is for, and wait for a yes. Then run `vs keys check <provider> --project <P>`:
 - **available**: run the call through `vs keys exec --project <P> -- <command>` so that project's key is
   in the environment (`$ELEVENLABS_API_KEY`, `$HEYGEN_API_KEY`, `$OPENAI_API_KEY`, `$GEMINI_API_KEY`).
   Never `echo` or print a key.

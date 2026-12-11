@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VS = ROOT / "plugins" / "video-studio" / "bin" / "vs"
+VS = ROOT / "plugins" / "video-studio" / "cli" / "vs"
 sys.path.insert(0, str(ROOT / "plugins" / "video-studio" / "tools"))
 
 
@@ -248,6 +248,22 @@ class OfferTest(Base):
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("18.4% off", p.stderr)
         self.assertIn("needs \"code\"", p.stderr)
+
+    def test_price_drop_without_discount_is_refused(self):
+        spec = self.edl("nodisc", {"price": 49, "cards": [{"type": "price-drop", "at": 0}, {"type": "saving", "at": 1}]})
+        p = self.vs("offer", "check", spec, ok=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("price-drop card needs a discount", p.stderr)
+        self.assertIn("saving card needs a discount", p.stderr)
+
+    def test_card_past_the_end_is_reported_and_bad_today_is_clear(self):
+        spec = self.edl("late", {"price": 49, "discount_pct": 30, "code": "X", "cards": [{"type": "code", "at": 20}]})
+        e = self.edl("short", {"segments": [{"src": str(self.clip), "start": 0, "end": 3}]})
+        p = self.vs("offer", "apply", spec, e, "-o", self.tmp / "late.json")
+        self.assertIn("past the end of the edit", p.stderr)
+        p = self.vs("offer", "check", spec, "--today", "12/10/2026", ok=False)
+        self.assertIn("use YYYY-MM-DD", p.stderr)
+        self.assertNotIn("Traceback", p.stderr)
 
 
 class FollowTest(Base):

@@ -9,7 +9,9 @@ root="$(cd "$(dirname "$src")/.." && pwd)"
 tools="$root/tools"
 venv="${VS_VENV:-$HOME/.cache/video-studio/venv}"
 py="python3"
-[ -x "$venv/bin/python" ] && py="$venv/bin/python"
+if [ -x "$venv/bin/python" ]; then py="$venv/bin/python"
+elif [ -x "$venv/Scripts/python.exe" ]; then py="$venv/Scripts/python.exe"
+elif ! python3 -c 1 2>/dev/null && command -v python >/dev/null; then py="python"; fi
 ws="${VS_WORKSPACE:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)/video-studio}"
 
 init_ws() {
@@ -26,8 +28,17 @@ init_ws() {
 
 cmd="${1:-help}"
 shift || true
+
+# Licence: checked before every tool except the ones you need to get going (no network unless a re-check is due)
 case "$cmd" in
-  transcribe|pack|propose_cuts|silences|render|captions|filmstrip|qa|export_edl|ingest|scenes|beats|sync|multicam|convert|thumbs|sfx|packs|music|proxy|breakdown|edl|notes|review|ai|translate|ads|watch|gen|higgsfield|task|learn|present|social|lessons|fix|deliver|timeline|addons|library|broll|ad|match|spend|batch|eval|encoders|retakes|reframe|offer|follow|wordcaps|hf)
+  help|-h|--help|version|-V|--version|where|license|setup|doctor|cloud) ;;
+  *) if grep -qE '"provider": *"[a-z]' "$root/defaults/license.json" 2>/dev/null; then
+       "$py" "$tools/license.py" gate || exit $?
+     fi ;;
+esac
+
+case "$cmd" in
+  transcribe|pack|propose_cuts|silences|render|captions|filmstrip|qa|export_edl|ingest|scenes|beats|sync|multicam|convert|thumbs|sfx|packs|music|proxy|breakdown|edl|notes|review|ai|translate|ads|watch|gen|higgsfield|task|learn|present|social|lessons|fix|deliver|timeline|addons|library|broll|ad|match|spend|batch|eval|encoders|retakes|reframe|offer|follow|wordcaps|hf|brand|license|cloud|frameio)
     exec "$py" "$tools/$cmd.py" "$@" ;;
   cuts) exec "$py" "$tools/propose_cuts.py" "$@" ;;
   fetch) exec "$py" "$tools/assets.py" "$@" ;;
@@ -39,10 +50,11 @@ case "$cmd" in
   init) init_ws; echo "workspace ready: $ws (style/brand.md, moves.md, notes.md, projects/)" ;;
   new)
     name="${1:?usage: vs new <project-name>}"
+    case "$name" in -*|*/*|*\\*) echo "usage: vs new <project-name>  (a plain folder name, e.g. spring-sale)" >&2; exit 2 ;; esac
     init_ws
     d="$ws/projects/$name"
     mkdir -p "$d"/{raw,refs,work/gfx,out} "$d"/assets/{broll,images,logos,music,sfx,fonts,luts,graphics}
-    [ -f "$d/project.md" ] || sed "s/{{NAME}}/$name/g" "$root/defaults/project.md" > "$d/project.md"
+    [ -f "$d/project.md" ] || sed "s/{{NAME}}/$(printf '%s' "$name" | sed 's/&/\\&/g')/g" "$root/defaults/project.md" > "$d/project.md"
     echo "created $d (put footage in raw/)" ;;
   where) echo "plugin: $root"; echo "workspace: $ws"; echo "venv: $venv" ;;
   version|-V|--version)
@@ -65,8 +77,13 @@ vs <command>                                         video-studio plugin
  setup / workspace
   setup [--packs] [--earshot] [--remotion] [--rea]  install whisper venv, numpy, yt-dlp, gdown; free SFX packs / earshot / Remotion / rea-video
   doctor                  check tools
+  license activate [KEY] | status | deactivate   unlock this machine with the key from your receipt (once)
+  cloud init [--dir repo]   put Video Studio into a repo for cloud agents (Claude Code on the web, Codex cloud); prints the setup script
   init                    create ./video-studio/{style,projects} here
   new <name>              video-studio/projects/<name>/{raw,work,out} + project.md
+  brand new <Name> [--prefix AC] | list | where   one folder per brand: workspace, brand guide, AGENTS.md/CLAUDE.md, task history
+  brand job <Name|.> "<brief>" [--brief f --host claude|codex --open auto|tmux|print|cloud]   new ad: task code + project + its OWN session
+  brand jobs [<Name>] | brand open <CODE>   the board of every ad; reopen an ad's session
   where                   plugin, workspace and venv paths
   version                 installed plugin version
   addons [show|check <id>]   optional add-ons (your own Higgsfield, voice, stock, Drive, social accounts) and their status
@@ -106,6 +123,7 @@ vs <command>                                         video-studio plugin
   timeline preview out/timeline/<v> <changes.json> --project P [--hook H2]   quick low-res render of the page's changes
   ad from <h1.edl> <h2.edl>... -o ad.json | split ad.json | info | render ad.json -o out/ads   one ad, many hooks: shared body + openings
   batch plan <briefs.md> --client C --prefix AC | setup | run --stage plan|draft | status | continue <b> <CODE> "msg"   many ads, headless, one board
+  frameio upload out/*.mp4 --project "Acme" [--folder-name AC0001] --share   push finished ads to Frame.io, print the review link (login: vs frameio login)
   deliver setup <Drive folder link> --name N   one-time: delivery target + its Apps Script (any file size, no local copy)
   deliver plan <project> [--to N]   latest version of every file -> request | deliver upload <project> <res.json> | deliver verify <project> <listing.json>
   social prep <final.mp4> --platforms tiktok,reels,shorts,youtube,linkedin,x --project P   files + captions to approve
@@ -129,7 +147,7 @@ vs <command>                                         video-studio plugin
   translate export <transcript> <edl> -o work/tr/es.json --lang es | check | subs | dub --clips dir   subtitles + dubbing
   ads brief work/brief.json | plan <brief> -o work/ads | qa <video> --edl e --brief b | sheet out/ads -o review.html   UGC/VSL ads
   learn source|scan|sample|next|tag|atlas|find|fetch|use|status <Library>   learn a client's footage from Drive, Frame.io, Dropbox, OneDrive, web pages, links or a folder
-  task new|deliver|feedback|resume|done|note|restore|list <CODE>   client task history by code: versions, feedback, pick up where you left off
+  task new|deliver|feedback|resume|done|note|restore <CODE> | list [--open]   client task history by code: versions, feedback, pick up where you left off
   higgsfield add <account> | list | use <account> [--project p] [--workspace id] | current | remove   one MCP connection per Higgsfield account
   gen plan <script.json> | next | done <jobs> <id> --url u | fetch --project p | edl -o e.json   AI presenter + b-roll via Higgsfield MCP
   proxy <files|folder> [--height 540]                                 light proxies for 4K/long sources (used by --preview)

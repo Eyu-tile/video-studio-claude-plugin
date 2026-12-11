@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from vs_common import die, fmt_ts, load_json  # noqa: E402
 
 TOOLS = Path(__file__).parent
-VS = TOOLS.parent / "bin" / "vs"
+VS = TOOLS.parent / "cli" / "vs"
 
 
 def workspace():

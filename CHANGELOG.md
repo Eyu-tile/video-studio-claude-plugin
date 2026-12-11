@@ -3,6 +3,48 @@
 All notable changes to Video Studio by Nexa. Versions follow [Semantic Versioning](https://semver.org):
 MAJOR for breaking changes to commands, files or workflows; MINOR for new features; PATCH for fixes.
 
+## 3.3.0 - 2026-12-10
+
+Ready to sell: one double-click installs it for Claude Code, Codex and Antigravity, activates the licence and sets
+up the tools. It also works in Codex as well as Claude Code, and runs per brand: every new ad gets its own session.
+
+### Added
+- **One-click installer** (`Install Video Studio.command` / `.bat` / `(Linux).sh`, `install/install.sh`,
+  `install/install.ps1`): copies the plugin to `~/.video-studio/<version>`, registers it with every agent found
+  (Claude Code and Codex plugins, Antigravity global skills), puts `vs` on the PATH, activates the licence and runs
+  `vs setup`. `START HERE.md` for buyers.
+- **Licence keys** (`vs license activate | status | deactivate`): Lemon Squeezy (one activation per machine) or
+  Gumroad, set by the seller in `defaults/license.json` (`scripts/build_release.sh --license FILE` writes it into the
+  release zip only). Checked before each command, online every 14 days, 30 days offline grace; a store outage never
+  locks anyone out. Cloud containers use `VS_LICENSE_KEY` without taking a seat.
+- **First-run setup**: the session hook installs the toolchain in the background the first time a new version runs
+  (`VS_AUTO_SETUP=0` turns it off) and tells the agent when it needs a hand or a licence key.
+- **Windows**: `vs setup` installs ffmpeg, Node and Python with winget under Git Bash and finds the venv's
+  `Scripts/python.exe`.
+- **Frame.io delivery** (`vs frameio upload ... --project P --folder-name CODE --share`): chunked upload through the
+  Frame.io V4 API into a folder per task, then a review link (comments on, downloads off). Sign in with Adobe once
+  (`vs frameio login`, the token renews itself) or use a legacy developer token (`vs keys set frameio`).
+- **Privacy notice** (`PRIVACY.md`, linked from the README): what is sent where, and when.
+
+### Changed
+- The `vs` command moved from `bin/vs` to `cli/vs` inside the plugin, because claude.ai and the Claude app refuse plugins
+  with a `bin/` folder. `vs` on your PATH works as before.
+
+### Added (continued)
+- **Cloud agents** (`vs cloud init`): copies the tools and skills into a repository (`.claude/skills`,
+  `.agents/skills`) for Claude Code on the web, Codex cloud and Antigravity workspaces, and prints the environment
+  setup script.
+- **Codex**: the plugin installs in OpenAI Codex (`codex plugin marketplace add <repo>`, then
+  `codex plugin add video-studio@video-studio-marketplace`) with every skill; `.codex-plugin/plugin.json`.
+  The session-start hook links `vs` into `~/.local/bin` under Codex (Claude Code keeps putting it on PATH).
+- **Brands** (`vs brand new | list | where`): one folder per brand with its workspace, brand guide, lessons,
+  library, task history and an AGENTS.md / CLAUDE.md that every session opened there reads.
+- **A session per ad** (`vs brand job <Brand> "<brief>"`): a task code, a project, the brief and a kickoff prompt,
+  then a new Claude Code or Codex session opened on it (new terminal window or tab, tmux, or a printed command;
+  `--open cloud` for remote sessions). `vs brand jobs` is the board; `vs brand open <CODE>` reopens an ad's own
+  session (Claude Code resumes the exact conversation).
+- Skill `brand-studio`: "new ad for Acme" in any chat starts the ad in its own session instead of mixing it in.
+
 ## 3.2.0 - 2026-12-08
 
 Faster renders, cleaner talking heads, vertical podcasts, safer ad numbers, more handoffs, and a QA that looks at

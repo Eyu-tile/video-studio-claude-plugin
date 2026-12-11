@@ -1,6 +1,6 @@
 # Command reference
 
-Every `vs` command in Video Studio 3.2.0, generated from `vs help` by `scripts/gen_docs.py`.
+Every `vs` command in Video Studio 3.3.0, generated from `vs help` by `scripts/gen_docs.py`.
 Run `vs <command> --help` for the full options of a command. Commands marked *add-on* need the
 add-on named after them (see [ADDONS.md](ADDONS.md)); everything else is core and needs no account.
 
@@ -11,8 +11,13 @@ add-on named after them (see [ADDONS.md](ADDONS.md)); everything else is core an
 |---|---|
 | `vs setup [--packs] [--earshot] [--remotion] [--rea]` | install whisper venv, numpy, yt-dlp, gdown; free SFX packs / earshot / Remotion / rea-video |
 | `vs doctor` | check tools |
+| `vs license activate [KEY] \| status \| deactivate` | unlock this machine with the key from your receipt (once) |
+| `vs cloud init [--dir repo]` | put Video Studio into a repo for cloud agents (Claude Code on the web, Codex cloud); prints the setup script |
 | `vs init` | create ./video-studio/{style,projects} here |
 | `vs new <name>` | video-studio/projects/<name>/{raw,work,out} + project.md |
+| `vs brand new <Name> [--prefix AC] \| list \| where` | one folder per brand: workspace, brand guide, AGENTS.md/CLAUDE.md, task history |
+| `vs brand job <Name\|.> "<brief>" [--brief f --host claude\|codex --open auto\|tmux\|print\|cloud]` | new ad: task code + project + its OWN session |
+| `vs brand jobs [<Name>] \| brand open <CODE>` | the board of every ad; reopen an ad's session |
 | `vs where` | plugin, workspace and venv paths |
 | `vs version` | installed plugin version |
 | `vs addons [show\|check <id>]` | optional add-ons (your own Higgsfield, voice, stock, Drive, social accounts) and their status |
@@ -64,6 +69,7 @@ add-on named after them (see [ADDONS.md](ADDONS.md)); everything else is core an
 | `vs timeline preview out/timeline/<v> <changes.json> --project P [--hook H2]` | quick low-res render of the page's changes |
 | `vs ad from <h1.edl> <h2.edl>... -o ad.json \| split ad.json \| info \| render ad.json -o out/ads` | one ad, many hooks: shared body + openings |
 | `vs batch plan <briefs.md> --client C --prefix AC \| setup \| run --stage plan\|draft \| status \| continue <b> <CODE> "msg"` | many ads, headless, one board |
+| `vs frameio upload out/*.mp4 --project "Acme" [--folder-name AC0001] --share` | push finished ads to Frame.io, print the review link (login: vs frameio login) |
 | `vs deliver setup <Drive folder link> --name N` | one-time: delivery target + its Apps Script (any file size, no local copy) *(add-on: drive-delivery)* |
 | `vs deliver plan <project> [--to N]` | latest version of every file -> request \| deliver upload <project> <res.json> \| deliver verify <project> <listing.json> *(add-on: drive-delivery)* |
 | `vs social prep <final.mp4> --platforms tiktok,reels,shorts,youtube,linkedin,x --project P` | files + captions to approve *(add-on: social-posting)* |
@@ -91,7 +97,7 @@ add-on named after them (see [ADDONS.md](ADDONS.md)); everything else is core an
 | `vs translate export <transcript> <edl> -o work/tr/es.json --lang es \| check \| subs \| dub --clips dir` | subtitles + dubbing *(add-on: ai-voice)* |
 | `vs ads brief work/brief.json \| plan <brief> -o work/ads \| qa <video> --edl e --brief b \| sheet out/ads -o review.html` | UGC/VSL ads |
 | `vs learn source\|scan\|sample\|next\|tag\|atlas\|find\|fetch\|use\|status <Library>` | learn a client's footage from Drive, Frame.io, Dropbox, OneDrive, web pages, links or a folder *(add-on: cloud-libraries)* |
-| `vs task new\|deliver\|feedback\|resume\|done\|note\|restore\|list <CODE>` | client task history by code: versions, feedback, pick up where you left off |
+| `vs task new\|deliver\|feedback\|resume\|done\|note\|restore <CODE> \| list [--open]` | client task history by code: versions, feedback, pick up where you left off |
 | `vs higgsfield add <account> \| list \| use <account> [--project p] [--workspace id] \| current \| remove` | one MCP connection per Higgsfield account *(add-on: ai-generation)* |
 | `vs gen plan <script.json> \| next \| done <jobs> <id> --url u \| fetch --project p \| edl -o e.json` | AI presenter + b-roll via Higgsfield MCP *(add-on: ai-generation)* |
 | `vs proxy <files\|folder> [--height 540]` | light proxies for 4K/long sources (used by --preview) |

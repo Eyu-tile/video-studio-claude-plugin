@@ -11,7 +11,7 @@ Every edit is an EDL (`work/edl.json`) rendered deterministically by ffmpeg, so 
 cheap and exact. EDL format: `references/edl.md`. Recipes per video type: `references/recipes.md`.
 
 Tools: `vs <cmd>` (on PATH via this plugin's SessionStart hook; if missing, run
-`<this skill's base directory>/../../bin/vs`). `vs help` lists everything. Run from the project root.
+`<this skill's base directory>/../../cli/vs`). `vs help` lists everything. Run from the project root.
 
 ## 0. Start
 1. `vs doctor`. Anything ✗ → `/video-setup`.

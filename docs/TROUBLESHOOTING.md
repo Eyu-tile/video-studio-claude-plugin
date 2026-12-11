@@ -5,7 +5,8 @@ workspace and Python environment are in use. `vs addons` shows which add-ons are
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `vs: command not found` in a terminal | `vs` is put on the PATH inside Claude Code sessions only | run it from Claude Code, or use the full path from `vs where` |
+| `vs: command not found` in a terminal | the terminal was open before the install, or your shell does not read `~/.bashrc` / `~/.zshrc` | open a new terminal, or run `~/.local/bin/vs`; running the installer again re-adds it |
+| Every command says "not activated" or "could not reach the store" | no licence key on this machine, or the licence server is blocked | `vs license activate <KEY>`; in a cloud environment allow `api.lemonsqueezy.com` |
 | `vs: command not found` inside Claude Code | plugin disabled, or the session started before install | `claude plugin list`, enable it, start a new session |
 | Captions do not render / `No such filter: 'subtitles'` | FFmpeg built without libass | install FFmpeg from Homebrew or apt (both include libass), then `vs doctor` |
 | Transcription is slow | CPU Whisper, or a large model passed with `--model` | keep the default (`small`) or use `--model base`; Apple Silicon uses the faster mlx-whisper |

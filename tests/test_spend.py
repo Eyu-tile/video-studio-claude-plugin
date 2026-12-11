@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VS = ROOT / "plugins" / "video-studio" / "bin" / "vs"
+VS = ROOT / "plugins" / "video-studio" / "cli" / "vs"
 
 
 class SpendTest(unittest.TestCase):
@@ -46,6 +46,19 @@ class SpendTest(unittest.TestCase):
         over = self.vs("spend", "check", "--project", "launch", "--need", "45", ok=False)
         self.assertEqual(over.returncode, 1)
         self.assertIn("OVER BUDGET", over.stdout)
+
+    def test_unknown_project_is_not_created(self):
+        p = self.vs("spend", "budget", "--project", "lanuch", "--set", "50", ok=False)
+        self.assertIn("project lanuch not found", p.stderr)
+        self.assertFalse((self.ws / "projects" / "lanuch").exists())
+
+    def test_report_and_recall_without_scope_see_brand_ledgers(self):
+        self.vs("spend", "log", "--project", "launch", "--model", "soul_2", "--credits", "12", "--name", "hero",
+                "--prompt", "runner tying red laces at sunrise")
+        self.assertTrue(self.ledger.exists())
+        rep = self.vs("spend", "report").stdout
+        self.assertIn("1 generations, 12 credits", rep)
+        self.assertIn("hero", self.vs("spend", "recall", "red laces sunrise").stdout)
 
     def test_memory_recall_and_report(self):
         log = lambda *a: self.vs("spend", "log", "--project", "launch", *a)  # noqa: E731

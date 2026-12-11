@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VS = ROOT / "plugins" / "video-studio" / "bin" / "vs"
+VS = ROOT / "plugins" / "video-studio" / "cli" / "vs"
 COLORS = ("red", "lime", "blue", "yellow", "magenta", "cyan", "white", "orange")
 
 
@@ -65,6 +65,20 @@ class MatchTest(unittest.TestCase):
         self.assertTrue({"pace", "motion", "hook"} <= areas, areas)
         self.assertIn("no cuts at all", out)
         self.assertEqual(len(res["draft"]["windows"]), 6)
+
+    def test_default_report_stays_in_the_project(self):
+        # run from the workspace root like the skills do: the report goes beside --edl, or into the project's
+        # work/ for a draft in out/, never into a work/ folder in the current directory
+        proj = self.tmp / "projects" / "p1"
+        (proj / "out").mkdir(parents=True)
+        (proj / "work").mkdir()
+        draft = proj / "out" / "draft.mp4"
+        shutil.copy(self.similar, draft)
+        p = subprocess.run([str(VS), "match", str(self.ref), "projects/p1/out/draft.mp4"], capture_output=True,
+                           text=True, cwd=self.tmp)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertTrue((proj / "work" / "match.json").exists())
+        self.assertFalse((self.tmp / "work").exists())
 
     def test_missing_file(self):
         p = subprocess.run([str(VS), "match", str(self.ref), str(self.tmp / "nope.mp4")], capture_output=True, text=True)

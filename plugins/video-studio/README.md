@@ -20,7 +20,7 @@ FFmpeg, checks its own work, and iterates on your notes. It handles any common e
 
 ## Install
 ```
-claude plugin marketplace add ./video-studio-3.0.0        (the unzipped release, or your private repository)
+claude plugin marketplace add ./video-studio-<version>    (the unzipped release, or your private repository)
 claude plugin install video-studio@video-studio-marketplace
 ```
 Once per machine, ask Claude "set up video editing" (runs `vs setup`). Requirements: FFmpeg built
@@ -58,6 +58,7 @@ Drop footage into `raw/` and talk to Claude:
 | `social-post` | Post a finished video to TikTok, Instagram Reels, YouTube/Shorts, LinkedIn or X through Composio: one checked upload per platform, platform captions, the exact plan approved before anything posts, links logged (`vs social`, `vs setup --social`) |
 | `video-delivery` | Deliver approved videos straight into a client's Google Drive folder at any size, with no local copy: one folder per video, the latest version of every file only, checked at full size in Drive and logged (`vs deliver`, a one-time Apps Script) |
 | `feedback-learning` | Learns from every note: per-brand lessons with machine checks, a brief before each edit, repeated feedback flagged, and `vs qa --brand` failing when a lesson is broken |
+| `brand-studio` | One folder per brand (workspace, brand guide, task history) and every new ad in a session of its own, with a board of all open ads (`vs brand`) |
 | `task-history` | Client task history by code: every delivered version (files, link, note, snapshot of the edit), client feedback with done/skipped tracking, and `vs task resume <CODE>` to pick up exactly where you left off |
 | `library-learning` | Learn a client's footage from Drive, Frame.io, Dropbox, OneDrive, web pages, links or a local drive without downloading it all: scan, network frame sampling into contact sheets, described atlas, search, fetch on demand, usage log (`vs learn`) |
 | `ugc-ads` | UGC and VSL ads from a brief: audience/emotion/awareness → hooks, beats, captions, music; variants; ad QA (hook, words on screen, stimulus, safe zones, CTA, loudness, compliance); client review page |
@@ -213,3 +214,7 @@ project with every review round (note, fix, lesson) and a lessons checklist that
 - Instagram/TikTok downloads usually need browser cookies; you can always drop files in manually.
 
 Third-party notices: `THIRD_PARTY_NOTICES.md`. Research behind the tool choices: `SKILLS_GALLERY.md`.
+
+## Privacy
+
+Your footage stays on your machine. What is sent where, and when: [Privacy](PRIVACY.md).

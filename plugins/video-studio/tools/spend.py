@@ -65,6 +65,16 @@ def read(path):
     return rows
 
 
+def read_scope(brand=None, project=None):
+    """Ledger rows for a brand or project; with neither, every ledger (workspace and each brand's), since a
+    project with a client task logs into its brand's ledger."""
+    if brand or project:
+        return read(ledger_path(brand, project))
+    lib = present.workspace() / "library"
+    paths = [present.workspace() / "generations.jsonl"] + (sorted(lib.glob("*/generations.jsonl")) if lib.is_dir() else [])
+    return [r for p in paths for r in read(p)]
+
+
 def write_all(path, rows):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
@@ -109,7 +119,7 @@ def spent(project, brand=None):
 
 def cmd_budget(a):
     f = budget_file(a.project)
-    if not f.parent.parent.parent.is_dir():
+    if not f.parent.parent.is_dir():
         die(f"project {a.project} not found")
     b = load_json(f) if f.exists() else {}
     if a.set is not None:
@@ -161,7 +171,7 @@ def ranked(rows, query, n):
 
 
 def cmd_recall(a):
-    rows = [r for r in read(ledger_path(a.brand, a.project)) if r.get("prompt")]
+    rows = [r for r in read_scope(a.brand, a.project) if r.get("prompt")]
     if a.model:
         rows = [r for r in rows if r.get("model") == a.model]
     res = ranked(rows, a.query, a.n)
@@ -187,7 +197,7 @@ def cmd_reuse(a):
     except SystemExit:
         pass
     kept = [r for r in read(ledger_path(a.brand, a.project)) if r.get("outcome") == "kept" and r.get("prompt")]
-    found += [("generated", s, r.get("name") or r.get("job"), r["prompt"], r.get("file") or r.get("job"))
+    found += [("generated", s, r.get("name") or r.get("job"), r["prompt"], r.get("file") or r.get("job") or "")
               for s, r, h in ranked(kept, a.query, a.n)]
     if not found:
         print("nothing you own matches; generating is the only option")
@@ -232,7 +242,7 @@ def cmd_import(a):
 
 
 def cmd_report(a):
-    rows = read(ledger_path(a.brand, a.project))
+    rows = read_scope(a.brand, a.project)
     if a.project:
         rows = [r for r in rows if r.get("project") == a.project]
     if not rows:

@@ -35,9 +35,14 @@ info() { printf '  · %s\n' "$*"; }
 missing=0
 os="$(uname -s)"; arch="$(uname -m)"
 
-pkg_install() {  # pkg_install <brew-name> <apt-name>
+case "$os" in MINGW*|MSYS*|CYGWIN*) win=1 ;; *) win=0 ;; esac
+pkg_install() {  # pkg_install <brew-name> <apt-name> [<winget-id>]
   [ $check = 1 ] && return 1
-  if command -v brew >/dev/null; then brew install "$1"
+  if [ $win = 1 ]; then
+    [ -n "${3:-}" ] && command -v winget >/dev/null || return 1
+    winget install -e --id "$3" --silent --accept-package-agreements --accept-source-agreements >/dev/null \
+      && info "installed $3 with winget (open a new terminal if it is not found yet)"
+  elif command -v brew >/dev/null; then brew install "$1"
   elif command -v apt-get >/dev/null; then
     if [ "$(id -u)" = 0 ]; then apt-get update -qq && apt-get install -y -qq "$2"
     else sudo apt-get update -qq && sudo apt-get install -y -qq "$2"; fi
@@ -52,24 +57,33 @@ if command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null; then
   grep -q ' subtitles ' <<<"$filters" && ok "ffmpeg has libass (burned captions)" \
     || bad "ffmpeg lacks libass: captions can't be burned (brew install ffmpeg / apt install ffmpeg)"
 else
-  pkg_install ffmpeg ffmpeg && ok "ffmpeg installed" || bad "ffmpeg missing: https://ffmpeg.org/download.html"
+  pkg_install ffmpeg ffmpeg Gyan.FFmpeg && ok "ffmpeg installed" || bad "ffmpeg missing: https://ffmpeg.org/download.html"
 fi
 
 if command -v node >/dev/null; then
   major="$(node -p 'process.versions.node.split(".")[0]')"
   [ "$major" -ge 22 ] && ok "node $(node -v)" || bad "node $(node -v) < 22 (HyperFrames needs 22+)"
 else
-  pkg_install node nodejs && ok "node installed" || bad "node missing: https://nodejs.org (22+)"
+  pkg_install node nodejs OpenJS.NodeJS.LTS && ok "node installed" || bad "node missing: https://nodejs.org (22+)"
 fi
 
-if ! command -v python3 >/dev/null; then bad "python3 missing"; fi
-if [ $check = 0 ] && [ ! -x "$venv/bin/python" ] && command -v python3 >/dev/null; then
-  mkdir -p "$(dirname "$venv")"
-  if command -v uv >/dev/null; then uv venv -q "$venv"; else python3 -m venv "$venv"; fi
+# system Python: python3, or on Windows the py launcher / python (the Store alias "python3" fails to run)
+sys_py=""
+for c in python3 "py -3" python; do
+  if $c -c 'import sys; assert sys.version_info >= (3, 10)' 2>/dev/null; then sys_py="$c"; break; fi
+done
+if [ -z "$sys_py" ] && [ $win = 1 ] && [ $check = 0 ]; then
+  pkg_install python3 python3 Python.Python.3.12 && for c in "py -3" python; do $c -c 1 2>/dev/null && { sys_py="$c"; break; }; done
 fi
-py="$venv/bin/python"; [ -x "$py" ] || py="python3"
+[ -n "$sys_py" ] || bad "Python 3.10+ missing: https://www.python.org/downloads/"
+vpy() { if [ -x "$venv/Scripts/python.exe" ]; then echo "$venv/Scripts/python.exe"; else echo "$venv/bin/python"; fi; }
+if [ $check = 0 ] && [ ! -x "$(vpy)" ] && [ -n "$sys_py" ]; then
+  mkdir -p "$(dirname "$venv")"
+  if command -v uv >/dev/null; then uv venv -q "$venv"; else $sys_py -m venv "$venv"; fi
+fi
+py="$(vpy)"; [ -x "$py" ] || py="${sys_py:-python3}"
 pipi() {
-  if command -v uv >/dev/null && [ -x "$venv/bin/python" ]; then uv pip install -q --python "$venv/bin/python" "$@"
+  if command -v uv >/dev/null && [ -x "$(vpy)" ]; then uv pip install -q --python "$(vpy)" "$@"
   else "$py" -m pip install -q "$@"; fi
 }
 if [ "$os" = Darwin ] && [ "$arch" = arm64 ]; then backend=mlx-whisper mod=mlx_whisper
@@ -168,5 +182,22 @@ keys_file="${VS_KEYS_FILE:-$HOME/.config/video-studio/keys.env}"
 if [ -f "$keys_file" ]; then ok "stock API keys file ($(grep -c '=' "$keys_file") set)"
 else info "no stock API keys yet (optional, free): vs keys set pexels | pixabay | unsplash | freesound | jamendo"; fi
 
+lic="$(VS_ROOT="$root" "$py" "$root/tools/license.py" status 2>/dev/null)"
+# the licence is reported here but is not a tool: it must not mark the toolchain setup as failed
+tools_missing=$missing
+case "$lic" in *"not activated"*) bad "${lic#license: }" ;; *"INVALID"*) bad "${lic#license: }" ;; *active*) ok "${lic#license: }" ;; esac
+
 echo
-[ $missing = 0 ] && echo "ready. try: vs new my-first-edit" || { echo "some items need attention (see ✗ above)"; exit 1; }
+# a marker per plugin version, so the session hook knows first-run setup is done
+ver="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$root/.claude-plugin/plugin.json" | head -1)"
+state="${VS_STATE_DIR:-$HOME/.cache/video-studio}"
+if [ $check = 0 ]; then
+  mkdir -p "$state"
+  if [ $tools_missing = 0 ]; then date +%s > "$state/setup-$ver.ok"; rm -f "$state/setup-$ver.failed"
+  else date +%s > "$state/setup-$ver.failed"; fi
+fi
+if [ $missing = 0 ]; then echo "ready. try: vs new my-first-edit"
+elif [ $tools_missing = 0 ]; then
+  echo "tools ready. The licence needs attention (see ✗ above): vs license activate <KEY>"
+  [ $check = 0 ] || exit 1
+else echo "some items need attention (see ✗ above)"; exit 1; fi

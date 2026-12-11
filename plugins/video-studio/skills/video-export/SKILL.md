@@ -1,6 +1,6 @@
 ---
 name: video-export
-description: Deliver finished videos for every platform - Reels, TikTok, Shorts, Stories, YouTube (incl. 4K), LinkedIn, X, feed 4:5, podcasts, broadcast - plus multi-aspect versions from one edit, GIFs, WebM, ProRes masters, audio-only, files under a size limit (email, WhatsApp, Discord), thumbnails/cover frames, subtitles and chapter lists. Use when someone asks to export, deliver, resize, compress, make a GIF, make a thumbnail, or post to a platform.
+description: Deliver finished videos for every platform - Reels, TikTok, Shorts, Stories, YouTube (incl. 4K), LinkedIn, X, feed 4:5, podcasts, broadcast - plus multi-aspect versions from one edit, GIFs, WebM, ProRes masters, audio-only, files under a size limit (email, WhatsApp, Discord), thumbnails/cover frames, subtitles and chapter lists. Use when someone asks to export, resize, compress, make a GIF, make a thumbnail, or make the files for a platform (posting them: social-post; handing approved files to a client: video-delivery).
 ---
 
 # Export & delivery

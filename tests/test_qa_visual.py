@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VS = ROOT / "plugins" / "video-studio" / "bin" / "vs"
+VS = ROOT / "plugins" / "video-studio" / "cli" / "vs"
 
 
 def ff(*args):
@@ -104,6 +104,19 @@ class QaVisualTest(unittest.TestCase):
         p = self.vs("qa", "visual", edl, "--video", video, "--min-broll", "3", "-o", self.tmp / "qa_short")
         self.assertEqual(p.returncode, 0)
         self.assertIn("WARN  shot 2: b-roll 1.00s", p.stdout)
+
+    def test_default_output_is_next_to_the_edl(self):
+        # the skills run `vs qa visual $P/work/edl.json ...` from the workspace root: the sheets belong in the
+        # project's work/, not in a work/ folder wherever the command happened to run (shared by every project)
+        r = self.raw
+        edl, video = self.render("where", [{"src": str(r / "moving_a.mp4"), "start": 0, "end": 2}])
+        proj_work = self.tmp / "projects" / "p1" / "work"
+        proj_work.mkdir(parents=True)
+        moved = proj_work / "edl.json"
+        moved.write_text(edl.read_text())
+        self.vs("qa", "visual", moved.relative_to(self.tmp), "--video", video)
+        self.assertTrue((proj_work / "qa_visual" / "board.jpg").exists())
+        self.assertFalse((self.tmp / "work" / "qa_visual").exists())
 
     def test_repeat_warning_only_for_nearby_footage(self):
         r = self.raw

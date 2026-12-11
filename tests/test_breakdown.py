@@ -67,6 +67,13 @@ class BreakdownTest(unittest.TestCase):
         self.assertIn("zoom", remake["segments"][1]["kf"])
         self.assertIn("x", remake["segments"][2]["kf"])
 
+    def test_remake_keeps_a_4_3_frame(self):
+        sh("ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x480:r=25:d=3", "-pix_fmt", "yuv420p",
+           "film43.mp4")
+        sh(sys.executable, TOOLS / "breakdown.py", "film43.mp4", "-o", "bd43")
+        self.assertEqual(json.loads(Path("bd43/remake_edl.json").read_text())["aspect"], "4:3")
+        self.assertEqual(json.loads(Path("bd/remake_edl.json").read_text())["aspect"], "16:9")
+
 
 if __name__ == "__main__":
     unittest.main()
