@@ -69,6 +69,16 @@ was tried, not what won:
   while she talks. The short ones are a 12 s GRWM (spa headband, tank top, "thyroid, brows, under your eyes")
   and belly-wrap mashups that mix a real woman in her bedroom with 3D gut close-ups.
 - The page also carries a few ads for another brand ("Koji", a collagen night mask). Leave those out.
+- Round 4 (95 unique in all, incl. ads running on 11 Dec): the most natural new ones are a woman in a beanie giving
+  an "update" from her living-room couch with her kids playing behind her (real life going on in the background
+  sells it), and a 10 s bare-face selfie of a 62-year-old with long silver hair in soft morning light ("62. No
+  makeup. No filler."). That one is the best reference for an older woman that doesn't look plastic.
+  Also new: a founder sitting on a sofa under lamp light talking to camera, a quick bathroom demo (hand + bottle
+  close-ups, roll on the forearm, massage the jaw), an elderly herbalist in an apothecary, and a Pixar-style
+  skin-tag character.
+- Angles now running beyond depuff and skin tags: lymph points (jaw, armpits, elbows, knees), neck/thyroid wrap,
+  belly wrap for bloating, psoriasis and eczema, joints and stiff hands, period cramps, "how to spot a fake",
+  tier lists of skin-tag removal methods.
 
 ## Recipe
 1. Start frame: a still in plain daylight (or lamp light at night), a pleasant ordinary woman, real healthy skin,
