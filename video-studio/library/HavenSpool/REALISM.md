@@ -79,6 +79,8 @@ was tried, not what won:
 - Angles now running beyond depuff and skin tags: lymph points (jaw, armpits, elbows, knees), neck/thyroid wrap,
   belly wrap for bloating, psoriasis and eczema, joints and stiff hands, period cramps, "how to spot a fake",
   tier lists of skin-tag removal methods.
+- Pull finished 12 Dec 2026: 218 ad IDs, 95 unique videos. Further listings only repeat the same creatives
+  (most of the page's ~1,100 ads are the same video run as several ads).
 
 ## Recipe
 1. Start frame: a still in plain daylight (or lamp light at night), a pleasant ordinary woman, real healthy skin,
