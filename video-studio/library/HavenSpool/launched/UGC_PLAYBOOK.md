@@ -300,6 +300,15 @@ Copy the reference's caption style (AD_PLAYBOOK §7: 138 of 139 briefs say so). 
   - TikTok leftovers: "orange shopping cart", "Comment homemade", "Results may vary", creator watermarks.
 - **Sound-off trade-off.** The no-caption talkers rely on the voice. If you add captions, use the small native style, inside the Meta safe zone
   (top 14%, bottom 35%, sides 6%). Reviewers keep asking for bigger, slower captions on our versions (#291, #331).
+- **Caption safe zone (editor's rule, every 9:16 build from now on).** Template: `brand/safe_zone_9x16_meta_reels.png`
+  (a Reels screenshot; red = covered by the app once uploaded).
+  - Safe area in a 1080×1920 frame: **x 52–1024, y 284–1362**. Inside it, the profile picture and page name cover
+    **x 86–437, y 1256–1340**, so centred captions must end **above y 1250**.
+  - Everything from y ≈ 1365 down (the "Shop now" card, the ad copy, "Sponsored") is hidden: never put captions,
+    offers or proof there.
+  - Default for talking heads: one line, bottom edge at **y ≈ 1235** (ASS bottom-centre, MarginV 685), just under the chin
+    and over the shirt, so the face and the product stay clear. Move it up or down per shot only to keep it off the face or label.
+  - Before export, overlay the template on a few frames and check nothing important sits in the red.
 - **Brand colours** (cream on dark green) are proven on the **title card and end card** (#2, live 11 weeks). They are not proven as body
   captions: #350 died in 5 days, 1679682550355836 stopped in 18 days. See §14.
 
@@ -524,7 +533,7 @@ on top. Where a brief asks for something louder, build it as briefed and write t
 - [ ] One mess-free demo (upside down, cold stone, refill click) or one body-proof sequence (tag → darker → palm → face).
 
 **Edit**
-- [ ] Captions follow the reference (none, native white, white box, or one fixed header), inside the safe zone. No red clickbait, seals or emoji spam.
+- [ ] Captions follow the reference (none, native white, white box, or one fixed header), inside the safe zone in `brand/safe_zone_9x16_meta_reels.png` (bottom edge above y 1250). No red clickbait, seals or emoji spam.
 - [ ] Brand colours and Libre Franklin on the title card, offer card and end card only. Logo on the end card only.
 - [ ] Length: talker 30–90 s, mashup 40–70 s, ranking 65–90 s, silent proof 10–17 s.
 - [ ] Remove platform leftovers: TikTok stickers that don't fit, watermarks, "Results may vary", "orange cart".
