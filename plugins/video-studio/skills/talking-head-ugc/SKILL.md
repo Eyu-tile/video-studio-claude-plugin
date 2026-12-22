@@ -79,8 +79,14 @@ AUDIO: her voice + room tone, no music. No captions, no on-screen text, no other
 ## 6. Edit and captions
 - Jump cuts between takes; trim each take just after its last word. No music unless the reference has it.
   Loudness -14 LUFS, true peak -1.5 dBTP, metadata stripped.
-- Captions copy the reference's style but are **plain white, no black shadow, no outline**, sentence case,
-  2-4 words, one line.
+- **Captions follow THIS ad's reference, never a previous ad we made** (editor's rule, #774): copy its font
+  style, case, colours (box, outline, highlight word), words per caption, where it breaks a sentence, and its
+  timing against the speech. Analyse the reference frame by frame first (caption change times vs word timings).
+  Only the position is ours: always inside the safe zone below. (Plain white / no outline was #769's reference,
+  not a default.)
+- **Lip sync:** cut every shot to an exact frame count from the master timeline, and build the voice
+  sample-exact (no per-take loudnorm: it drops ~100 ms per file and the voice drifts ahead). Verify both
+  picture and voice against the source takes before delivering.
 - **Always inside the Reels safe zone** (`video-studio/library/HavenSpool/brand/safe_zone_9x16_meta_reels.png`;
   red = covered by the app): safe area x 52-1024, y 284-1362 in 1080×1920; the profile picture + page name cover
   x 86-437, y 1256-1340, so captions end above y 1250. Default talking-head line: bottom edge y ≈ 1235
